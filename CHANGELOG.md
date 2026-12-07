@@ -2,6 +2,10 @@
 
 ## 1.0.1 — Maintenance candidate
 
+- Reject stale edit and delete forms, including when SQLite reuses an ID for
+  a replacement with identical data.
+- Reject unexpected schema objects during restore and stop retrying a backup
+  after continuous SQLite lock contention.
 - Keep inventory cost and grouped profit totals exact beyond SQLite's signed
   64-bit range. Dashboard, reports and CSV keep the integer cents.
 - Verify business rules on backups and restored files, including date, Unicode

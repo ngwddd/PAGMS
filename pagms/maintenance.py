@@ -5,6 +5,7 @@ import tempfile
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from time import monotonic
 
 from .db import SCHEMA, Conflict, DataError, Invalid, connect
 from .records import KEYS, UNIQUE
@@ -42,7 +43,7 @@ def signature(db):
     return [
         tuple(row) for row in db.execute("""
             SELECT type, name, tbl_name, sql FROM sqlite_schema
-            WHERE name NOT LIKE 'sqlite_%'
+            WHERE name NOT GLOB 'sqlite_*'
             ORDER BY type, name
         """)
     ]
@@ -106,7 +107,22 @@ def backup_database(source, output):
         pass
     try:
         with connect(source, readonly=True) as current, connect(output) as snapshot:
-            current.backup(snapshot)
+            current.execute("PRAGMA busy_timeout = 250")
+            snapshot.execute("PRAGMA busy_timeout = 250")
+            blocked_since = None
+
+            def check_progress(status, remaining, total):
+                nonlocal blocked_since
+                if status not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                    blocked_since = None
+                    return
+                now = monotonic()
+                if blocked_since is None:
+                    blocked_since = now
+                elif now - blocked_since >= 2:
+                    raise Conflict("The database is busy. Close other database tools and retry the backup.")
+
+            current.backup(snapshot, pages=128, progress=check_progress, sleep=0.05)
         verify_database(output)
     except BaseException:
         output.unlink(missing_ok=True)

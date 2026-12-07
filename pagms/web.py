@@ -7,12 +7,13 @@ from urllib.parse import urlsplit
 from flask import (
     Flask, Response, abort, flash, redirect, render_template, request, session, url_for,
 )
+from itsdangerous import BadSignature, Signer
 from werkzeug.exceptions import HTTPException, SecurityError
 
 from .db import DEFAULT_DB, Conflict, DataError, Invalid, NotFound, connect
 from .presentation import CURRENCY, REPORTS, amount, cell, label, report_csv
 from .queries import run, run_on
-from .records import KEYS, Records
+from .records import KEYS, STALE_RECORD, Records
 from .validation import FIELDS, PERTH, identifier
 
 ENTITIES = {
@@ -52,6 +53,7 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
     )
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     records = Records(db_path)
+    record_signer = Signer(secrets.token_bytes(32), salt="pagms-record-form")
     app.jinja_env.globals.update(label=label, cell=cell, currency=CURRENCY, aud=amount,
                                 entities=ENTITIES, csrf_token=csrf_token)
 
@@ -60,6 +62,21 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
 
     def q(query, **values):
         return run(db_path, query, **values)
+
+    def record_form(slug, key, action):
+        row, version = records.get_versioned(ENTITIES[slug][0], key)
+        token = record_signer.sign(f"{slug}:{key}:{action}:{version}").decode("ascii")
+        return row, token
+
+    def submitted_version(slug, key, action):
+        token = request.form.get("_record_version", "")
+        try:
+            scope, version = record_signer.unsign(token).decode("ascii").rsplit(":", 1)
+        except (BadSignature, ValueError):
+            raise Conflict(STALE_RECORD) from None
+        if scope != f"{slug}:{key}:{action}":
+            raise Conflict(STALE_RECORD)
+        return version
 
     @app.before_request
     def validate_request():
@@ -231,9 +248,11 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
     def form(slug, key):
         entity, name, module = entity_info(slug)
         editing = key is not None
-        row = records.get(entity, key) if editing else {}
+        row, record_token = {}, ""
+        if editing and request.method == "GET":
+            row, record_token = record_form(slug, key, "edit")
         fields = ("AskingPrice",) if editing and entity == "Acquisition" else tuple(FIELDS[entity])
-        if editing and (entity == "Sale" or (
+        if editing and request.method == "GET" and (entity == "Sale" or (
             entity == "Acquisition" and not any(r["AcquisitionID"] == key for r in q("Q04"))
         )):
             raise Conflict("Completed sales and their acquisition records are read-only.")
@@ -246,10 +265,13 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
                     values[field] = identifier(request.args[param], field)
         error, status = None, 200
         if request.method == "POST":
-            values = form_values(fields)
+            values = form_values(fields, versioned=editing)
+            if editing:
+                expected = submitted_version(slug, key, "edit")
+                record_token = request.form["_record_version"]
             try:
                 if editing:
-                    records.update(entity, key, **values)
+                    records.update(entity, key, if_version=expected, **values)
                 else:
                     key = records.create(entity, **values)
             except (Invalid, NotFound, Conflict) as problem:
@@ -261,6 +283,7 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
         return page(
             f"{'Edit' if editing else 'New'} {name.lower()}", module, mode="form", fields=fields,
             options=choices(fields), values=values, error=error, required=REQUIRED[entity],
+            record_token=record_token,
             types=COLUMN_TYPES, limits=TEXT_LIMITS, today=datetime.now(PERTH).date().isoformat(),
             cancel=url_for("detail", slug=slug, key=key) if editing else url_for(module),
         ), status
@@ -268,11 +291,12 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
     @app.route("/records/<slug>/<int:key>/delete", methods=["GET", "POST"])
     def delete(slug, key):
         entity, name, module = entity_info(slug)
-        row = records.get(entity, key)
         if request.method == "GET":
-            return page(f"Delete {name.lower()} #{key}?", module, mode="delete", slug=slug, key=key, row=row)
-        form_values(())
-        records.delete(entity, key, confirmed=True)
+            row, token = record_form(slug, key, "delete")
+            return page(f"Delete {name.lower()} #{key}?", module, mode="delete", slug=slug, key=key,
+                        row=row, record_token=token)
+        form_values((), versioned=True)
+        records.delete(entity, key, confirmed=True, if_version=submitted_version(slug, key, "delete"))
         flash(f"{name} deleted.", "success")
         return redirect(url_for("art_types" if slug == "art-types" else module), code=303)
 
@@ -319,7 +343,10 @@ def query_args(*allowed):
     return request.args.to_dict()
 
 
-def form_values(fields):
-    if request.form.keys() - {*fields, "_csrf"} or any(len(values) != 1 for _, values in request.form.lists()):
+def form_values(fields, *, versioned=False):
+    allowed = {*fields, "_csrf"}
+    if versioned:
+        allowed.add("_record_version")
+    if request.form.keys() - allowed or any(len(values) != 1 for _, values in request.form.lists()):
         raise Invalid("This form contains unsupported or repeated fields.")
     return {field: request.form.get(field, "") for field in fields}

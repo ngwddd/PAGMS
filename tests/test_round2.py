@@ -5,6 +5,7 @@ import sqlite3
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 from unittest.mock import patch
 
 from pagms.db import Conflict, DataError, connect, create_database
@@ -29,12 +30,20 @@ class TestRoundTwo(unittest.TestCase):
 
     def post(self, path, fields=None, *, token=None, **kwargs):
         if token is None:
-            token = self.token(path)
-        return self.client.post(path, data={"_csrf": token, **(fields or {})}, **kwargs)
+            tokens = self.form_tokens(self.client, path)
+        else:
+            tokens = {"_csrf": token}
+        return self.client.post(path, data={**tokens, **(fields or {})}, **kwargs)
 
     def token(self, path):
-        page = self.client.get(path)
-        return re.search(rb'name="_csrf" value="([^"]+)"', page.data).group(1).decode()
+        return self.form_tokens(self.client, path)["_csrf"]
+
+    @staticmethod
+    def form_tokens(client, path):
+        page = client.get(path)
+        return {name.decode(): value.decode() for name, value in re.findall(
+            rb'name="(_csrf|_record_version)" value="([^"]+)"', page.data
+        )}
 
     def test_I05_modules_filters_and_parent_choices(self):
         for url in ("/", "/artworks", "/artists", "/customers", "/transactions", "/reports",
@@ -62,9 +71,10 @@ class TestRoundTwo(unittest.TestCase):
             for method in ("edit", "delete"):
                 endpoint = f"/records/{slug}/1/{method}"
                 with self.subTest(endpoint=endpoint):
-                    self.assertEqual(self.post(endpoint, token=token).status_code, 409)
+                    result = self.post(endpoint, token=token) if method == "edit" else self.post(endpoint)
+                    self.assertEqual(result.status_code, 409)
                     self.assertIn(b"read-only", self.client.get(f"/records/{slug}/1").data)
-        self.assertEqual(self.post("/records/artists/1/delete", token=token).status_code, 409)
+        self.assertIn(b"referenced by Artwork", self.post("/records/artists/1/delete").data)
         self.assertEqual((run(self.path, "Q05"), run(self.path, "Q06"), run(self.path, "Q12", id=1)), baseline)
 
     def test_I05_form_create_edit_and_delete(self):
@@ -278,6 +288,57 @@ class TestRoundTwo(unittest.TestCase):
                 restore_database(backup, self.path)
         verify_database(self.path)
         self.assertEqual(self.records.get("Customer", customer)["Email"], "previous@example.test")
+
+    def test_stale_delete_and_edit_reject_reused_record_id(self):
+        original = self.records.create("ArtType", TypeName="Audit category")
+        detail = f"/records/art-types/{original}"
+        old_delete = self.form_tokens(self.client, detail + "/delete")
+        old_edit = self.form_tokens(self.client, detail + "/edit")
+        other = self.app.test_client()
+        other_delete = self.form_tokens(other, detail + "/delete")
+        self.assertEqual(other.post(detail + "/delete", data=other_delete).status_code, 303)
+        replacement = self.records.create("ArtType", TypeName="Audit category")
+        self.assertEqual(replacement, original)
+        for action, data in (("delete", old_delete), ("edit", {**old_edit, "TypeName": "Unexpected edit"})):
+            with self.subTest(action=action):
+                result = self.client.post(f"{detail}/{action}", data=data)
+                self.assertEqual(result.status_code, 409)
+                self.assertIn(b"Reopen it", result.data)
+                self.assertEqual(self.records.get("ArtType", replacement)["TypeName"], "Audit category")
+        self.assertEqual(self.post(detail + "/delete").status_code, 303)
+
+    def test_record_form_rejects_stale_data_and_wrong_action(self):
+        key = self.records.create("ArtType", TypeName="Audit initial")
+        detail = f"/records/art-types/{key}"
+        original = self.form_tokens(self.client, detail + "/edit")
+        self.assertEqual(self.client.post(detail + "/delete", data=original).status_code, 409)
+        self.records.update("ArtType", key, TypeName="Concurrent edit")
+        result = self.client.post(detail + "/edit", data={**original, "TypeName": "Stale edit"})
+        self.assertEqual(result.status_code, 409)
+        self.assertEqual(self.records.get("ArtType", key)["TypeName"], "Concurrent edit")
+
+    def test_restore_rejects_extra_table_with_sqlite_like_prefix(self):
+        source = backup_database(self.path, self.folder / "unexpected-table.sqlite3")
+        with connect(source) as db:
+            db.execute("CREATE TABLE sqliteXaudit(Value TEXT)")
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        previous = self.path.read_bytes()
+        with self.assertRaisesRegex(DataError, "does not match the PAGMS schema"):
+            restore_database(source, self.path)
+        self.assertEqual(self.path.read_bytes(), previous)
+
+    def test_backup_timeout_under_exclusive_lock_cleans_output(self):
+        target = self.folder / "busy-backup.sqlite3"
+        with connect(self.path) as lock:
+            lock.execute("BEGIN EXCLUSIVE")
+            start = monotonic()
+            with self.assertRaisesRegex(Conflict, "retry the backup"):
+                backup_database(self.path, target)
+            self.assertLess(monotonic() - start, 6)
+            self.assertFalse(target.exists())
+            lock.rollback()
+        backup_database(self.path, target)
+        verify_database(target)
 
 
 if __name__ == "__main__":

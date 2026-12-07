@@ -70,6 +70,8 @@ previous database separately and verifies the replacement before installing it.
 Backup and restore checks include the data rules used by normal record forms
 and the acquisition/sale timeline. A failed check of the installed replacement
 restores the preserved previous database.
+When a lock blocks a backup for about two seconds, the command stops with a
+retry message and clears the incomplete backup.
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m scripts.backup_database --output "data\backups\gallery-001.sqlite3"
@@ -88,6 +90,7 @@ an unverified filename.
 | Port unavailable | Choose another --port. PAGMS leaves the existing listener running. |
 | Schema or integrity check failed | Stop PAGMS and restore a verified snapshot. |
 | Form expired | Open the form again and resubmit. Restart renews the local session key. |
+| Record changed or was replaced | Reopen the record and review it before editing or deleting again. |
 
 ## Reproduce acceptance
 

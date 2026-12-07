@@ -131,6 +131,7 @@
 {% elif mode == 'form' %}
   <form class="editor" method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% if record_token %}<input type="hidden" name="_record_version" value="{{ record_token }}">{% endif %}
     {% if error %}<p class="notice error" role="alert" tabindex="-1">{{ error }}</p>{% endif %}
     <div class="form-grid">
     {% for field in fields %}
@@ -155,6 +156,12 @@
 {% elif mode == 'delete' %}
   <form class="editor" method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="_record_version" value="{{ record_token }}">
+    {% set identity = row.TypeName or row.Title or row.Email %}
+    {% if not identity and row.FirstName %}
+      {% set identity = (row.FirstName ~ ' ' ~ (row.LastName or ''))|trim %}
+    {% endif %}
+    {% if identity %}<p><strong>{{ identity }}</strong></p>{% endif %}
     <p>Confirm that you want to delete this record. Only records without protected history or dependencies can be deleted.</p>
     <div class="actions"><button class="danger" type="submit">Confirm deletion</button>{{ link('Cancel', url_for('detail', slug=slug, key=key)) }}</div>
   </form>

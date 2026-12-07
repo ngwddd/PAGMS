@@ -1,4 +1,7 @@
 """Q13–Q15. Identifiers come only from the fixed entity and field registry."""
+import hashlib
+import json
+
 from . import validation as validate
 from .db import Conflict, Invalid, NotFound, connect, fold, write_transaction
 
@@ -17,6 +20,7 @@ CHILDREN = {
     "Customer": ("Sale", "CustomerID"),
 }
 UNIQUE = {"ArtType": "TypeName", "Customer": "Email"}
+STALE_RECORD = "This record changed or was replaced. Reopen it before submitting again."
 
 
 def record(db, entity, key):
@@ -24,6 +28,27 @@ def record(db, entity, key):
     row = db.execute(f"SELECT * FROM {entity} WHERE {pk} = ?", (key,)).fetchone()
     if row is None:
         raise NotFound(f"{entity} record does not exist.")
+    return row
+
+
+def deletion_generation(db):
+    return db.execute("PRAGMA user_version").fetchone()[0]
+
+
+def version(db, row):
+    data = json.dumps([deletion_generation(db), row], sort_keys=True).encode("utf-8")
+    return hashlib.sha256(data).hexdigest()
+
+
+def checked_record(db, entity, key, expected):
+    try:
+        row = dict(record(db, entity, key))
+    except NotFound:
+        if expected is None:
+            raise
+        raise Conflict(STALE_RECORD) from None
+    if expected is not None and version(db, row) != expected:
+        raise Conflict(STALE_RECORD)
     return row
 
 
@@ -71,15 +96,22 @@ class Records:
         with connect(self.path, readonly=True) as db:
             return dict(record(db, entity, key))
 
+    def get_versioned(self, entity, key):
+        key = self._key(entity, key)
+        with connect(self.path, readonly=True) as db:
+            db.execute("BEGIN")
+            row = dict(record(db, entity, key))
+            return row, version(db, row)
+
     def create(self, entity, /, **values):
         self._entity(entity)
         with connect(self.path) as db, write_transaction(db):
             return insert(db, entity, values)
 
-    def update(self, entity, key, /, **changes):
+    def update(self, entity, key, /, *, if_version=None, **changes):
         key = self._key(entity, key)
         with connect(self.path) as db, write_transaction(db):
-            current = dict(record(db, entity, key))
+            current = checked_record(db, entity, key, if_version)
             self._assert_editable(db, entity, key)
             fields = validate.FIELDS[entity] if entity != "Acquisition" else {"AskingPrice": validate.dollars}
             if not changes or changes.keys() - fields.keys():
@@ -92,17 +124,23 @@ class Records:
             db.execute(f"UPDATE {entity} SET {setters} WHERE {KEYS[entity]} = ?", (*updates.values(), key))
             return dict(record(db, entity, key))
 
-    def delete(self, entity, key, *, confirmed=False):
+    def delete(self, entity, key, *, confirmed=False, if_version=None):
         key = self._key(entity, key)
         with connect(self.path) as db, write_transaction(db):
-            record(db, entity, key)
+            checked_record(db, entity, key, if_version)
             self._assert_editable(db, entity, key)
             child, fk = CHILDREN[entity]
             if db.execute(f"SELECT 1 FROM {child} WHERE {fk} = ? LIMIT 1", (key,)).fetchone():
                 raise Conflict(f"{entity} is referenced by {child}.")
             if entity == "Acquisition" and confirmed is not True:
                 raise Invalid("Confirm deletion of the open acquisition.")
-            db.execute(f"DELETE FROM {entity} WHERE {KEYS[entity]} = ?", (key,))
+            pk = KEYS[entity]
+            highest = db.execute(f"SELECT MAX({pk}) FROM {entity}").fetchone()[0]
+            db.execute(f"DELETE FROM {entity} WHERE {pk} = ?", (key,))
+            if key == highest or highest == validate.MAX_INTEGER:
+                # SQLite may recycle a removed maximum ID, even for identical data.
+                next_generation = (deletion_generation(db) + 1) % (1 << 31)
+                db.execute(f"PRAGMA user_version = {next_generation}")
 
     @staticmethod
     def _assert_editable(db, entity, key):
