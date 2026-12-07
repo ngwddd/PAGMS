@@ -1,0 +1,197 @@
+import csv
+import io
+import re
+import sqlite3
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from pagms.db import Conflict, DataError, connect, create_database
+from pagms.maintenance import backup_database, maintenance_lock, restore_database, verify_database
+from pagms.queries import run
+from pagms.records import Records
+from pagms.seed import DEMO, load_fixture, seed_database
+from pagms.web import create_app
+
+
+class TestRoundTwo(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory(prefix="PAGMS HTTP ")
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.path = create_database(self.folder / "test.sqlite3")
+        seed_database(self.path, load_fixture(DEMO))
+        self.app = create_app(self.path)
+        self.app.testing = True
+        self.client = self.app.test_client()
+        self.records = Records(self.path)
+
+    def post(self, path, fields=None, *, token=None, **kwargs):
+        if token is None:
+            token = self.token(path)
+        return self.client.post(path, data={"_csrf": token, **(fields or {})}, **kwargs)
+
+    def token(self, path):
+        page = self.client.get(path)
+        return re.search(rb'name="_csrf" value="([^"]+)"', page.data).group(1).decode()
+
+    def test_I05_modules_filters_and_parent_choices(self):
+        for url in ("/", "/artworks", "/artists", "/customers", "/transactions", "/reports",
+                    "/artworks/available", "/customers/non-buyers", "/art-types"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b'<html lang="en">', response.data)
+        artworks = self.client.get("/artworks?title=impression&artist=Monet&type=painting&artist_id=4")
+        self.assertIn(b"Impression, Sunrise", artworks.data)
+        self.assertNotIn(b"Blue Ranges", artworks.data)
+        available = self.client.get("/artworks/available?min_price=30000&max_price=30000")
+        self.assertIn(b"Blue Ranges", available.data)
+        self.assertNotIn(b"Starry Night", available.data)
+        self.assertIn(b"No purchases yet", self.client.get("/records/customers/5").data)
+        self.assertEqual(self.client.get("/records/customers/99").status_code, 404)
+        sale = self.client.get("/records/sales/new?acquisition_id=12")
+        self.assertIn(b'value="12" selected', sale.data)
+        self.assertNotIn(b"Impression, Sunrise", sale.data)
+
+    def test_T17_http_protects_history(self):
+        baseline = (run(self.path, "Q05"), run(self.path, "Q06"), run(self.path, "Q12", id=1))
+        token = self.token("/records/customers/new")
+        for slug in ("sales", "acquisitions"):
+            for method in ("edit", "delete"):
+                endpoint = f"/records/{slug}/1/{method}"
+                with self.subTest(endpoint=endpoint):
+                    self.assertEqual(self.post(endpoint, token=token).status_code, 409)
+                    self.assertIn(b"read-only", self.client.get(f"/records/{slug}/1").data)
+        self.assertEqual(self.post("/records/artists/1/delete", token=token).status_code, 409)
+        self.assertEqual((run(self.path, "Q05"), run(self.path, "Q06"), run(self.path, "Q12", id=1)), baseline)
+
+    def test_I05_form_create_edit_and_delete(self):
+        category = self.post("/records/art-types/new", {"TypeName": "Printmaking"})
+        self.assertEqual(category.status_code, 303)
+        detail = category.location
+        self.assertIn(b"Printmaking", self.client.get(detail).data)
+        self.assertEqual(self.post(detail + "/edit", {"TypeName": "Print"}).status_code, 303)
+        self.assertEqual(self.client.get(detail + "/delete").status_code, 200)
+        self.assertIn(b"Print", self.client.get(detail).data)
+        self.assertEqual(self.post(detail + "/delete").status_code, 303)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+
+        buyer = self.post("/records/customers/new", {"Email": "r2-buyer@example.test"})
+        self.assertEqual(buyer.status_code, 303)
+        buyer_id = int(buyer.location.split("/")[-1])
+        bought = self.post("/records/acquisitions/new?art_id=1", {
+            "ArtID": 1, "AcquisitionDate": "2023-11-07", "AcquisitionCost": "30000.02", "AskingPrice": "25000",
+        })
+        self.assertEqual(bought.status_code, 303)
+        batch = int(bought.location.split("/")[-1])
+        self.assertEqual(self.post(bought.location + "/edit", {"AskingPrice": "26000"}).status_code, 303)
+        values = {"AcquisitionID": batch, "CustomerID": buyer_id, "SaleDate": "2023-11-07", "SalePrice": "28000"}
+        sold = self.post(f"/records/sales/new?acquisition_id={batch}", values)
+        self.assertEqual(sold.status_code, 303)
+        self.assertNotIn(batch, [row["AcquisitionID"] for row in run(self.path, "Q04")])
+        self.assertIn(b"A$28,000.00", self.client.get(buyer.location).data)
+        rejected = self.post("/records/sales/new", values)
+        self.assertEqual(rejected.status_code, 409)
+        self.assertIn(b"already been sold", rejected.data)
+        self.assertEqual(self.records.get("Acquisition", batch)["AcquisitionCost"], 3000002)
+
+    def test_T23_filtered_report_csv_and_formula_protection(self):
+        result = self.client.get("/reports/gross-profit?start=2020-08-25&end=2020-10-14&format=csv")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.mimetype, "text/csv")
+        self.assertIn('filename="gross-profit.csv"', result.headers["Content-Disposition"])
+        rows = list(csv.DictReader(io.StringIO(result.data.decode("utf-8-sig"))))
+        self.assertEqual([r["Sale date"] for r in rows], ["2020-08-25", "2020-10-14"])
+        self.assertEqual(rows[1]["Sale price (AUD)"], "3145000.00")
+        self.assertEqual(rows[1]["Artwork"], "Impression, Sunrise")
+        batch = self.records.create("Acquisition", ArtID=1, AcquisitionDate="2023-01-01",
+                                    AcquisitionCost="12345.01", AskingPrice="10000")
+        self.records.create("Sale", AcquisitionID=batch, CustomerID=1, SaleDate="2023-01-01", SalePrice="10000")
+        legacy_title = '=1,"quoted"\nnext line'
+        with connect(self.path) as db:
+            db.execute("UPDATE Artwork SET Title = ? WHERE ArtID=1", (legacy_title,))
+        result = self.client.get("/reports/gross-profit?start=2023-01-01&end=2023-01-01&format=csv")
+        row, = list(csv.DictReader(io.StringIO(result.data.decode("utf-8-sig"))))
+        self.assertEqual(row["Artwork"], "'" + legacy_title)
+        self.assertEqual(row["Gross profit (AUD)"], "-2345.01")
+        blank = self.client.get("/reports/sales-by-type?start=1900-01-01&end=1900-01-03&format=csv")
+        self.assertEqual(len(list(csv.reader(io.StringIO(blank.data.decode("utf-8-sig"))))), 1)
+        unavailable = self.client.get("/reports?start=1900-01-01&end=1900-01-03&format=csv")
+        empty_row, = list(csv.DictReader(io.StringIO(unavailable.data.decode("utf-8-sig"))))
+        self.assertEqual((empty_row["Revenue (AUD)"], empty_row["Average price (AUD)"]), ("0.00", ""))
+        self.assertEqual(self.client.get("/reports/../missing?format=csv").status_code, 404)
+
+    def test_I06_validation_and_error_feedback(self):
+        self.assertEqual(self.client.get("/missing").status_code, 404)
+        self.assertEqual(self.client.get("/reports?start=2023-02-29").status_code, 400)
+        bad = self.post("/records/customers/new", {"Email": "not-an-email"})
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn(b"Enter an email", bad.data)
+        self.assertIn(b'value="not-an-email"', bad.data)
+        duplicate = self.post("/records/customers/new", {"Email": " VISITOR01@example.test "})
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertIn(b"already registered", duplicate.data)
+        bad_parent = self.post("/records/artworks/new", {"Title": "Print", "ArtistID": "999", "TypeID": "1"})
+        self.assertEqual(bad_parent.status_code, 400)
+        self.assertIn(b"Artist record does not exist", bad_parent.data)
+        self.assertEqual(self.client.get("/health").json, {"status": "ok", "service": "PAGMS"})
+
+    def test_I08_request_security(self):
+        url = "/records/art-types/new"
+        token = self.token(url)
+        self.assertEqual(self.client.post(url, data={"TypeName": "Blocked"}).status_code, 403)
+        for origin in ("https://example.test", "http://["):
+            with self.subTest(origin=origin):
+                self.assertEqual(self.post(url, {"TypeName": "Blocked"}, token=token,
+                                           headers={"Origin": origin}).status_code, 403)
+        self.assertEqual(self.client.get("/", headers={"Host": "example.test"}).status_code, 400)
+        self.assertEqual(self.client.get("/artworks?sort=Title").status_code, 400)
+        self.assertEqual(self.client.get("/artworks?title=a&title=b").status_code, 400)
+        self.assertEqual(self.client.get("/reports/gross-profit?path=../data/test.sqlite3").status_code, 400)
+        self.assertEqual(self.client.get("/static/../data/pagms.sqlite3").status_code, 404)
+        self.assertEqual(self.post(url, {"TypeName": "x" * 33_000}, token=token).status_code, 413)
+        self.assertFalse(self.app.debug)
+        text = "<b>literal markup</b>"
+        result = self.post(url, {"TypeName": text}, token=token, headers={"Origin": "http://localhost"})
+        self.assertEqual(result.status_code, 303)
+        page = self.client.get(result.location)
+        self.assertIn(b"&lt;b&gt;literal markup&lt;/b&gt;", page.data)
+        self.assertNotIn(text.encode(), page.data)
+        self.assertIn("frame-ancestors 'none'", page.headers["Content-Security-Policy"])
+
+    def test_I04_backup_restore_and_exclusions(self):
+        saved = self.records.create("Customer", Email="r2-snapshot@example.test")
+        expected = (run(self.path, "Q03"), run(self.path, "Q05"), run(self.path, "Q06"))
+        backup = backup_database(self.path, self.folder / "local copies" / "saved.sqlite3")
+        self.records.update("Customer", saved, FirstName="Changed")
+        with self.assertRaises(FileExistsError):
+            backup_database(self.path, backup)
+        with maintenance_lock(self.path):
+            with self.assertRaises(Conflict):
+                restore_database(backup, self.path)
+        prior = restore_database(backup, self.path)
+        self.assertEqual(Records(prior).get("Customer", saved)["FirstName"], "Changed")
+        self.assertEqual((run(self.path, "Q03"), run(self.path, "Q05"), run(self.path, "Q06")), expected)
+        verify_database(self.path)
+        bad = self.folder / "invalid.sqlite3"
+        bad.write_bytes(b"Not sqlite")
+        with self.assertRaises(DataError):
+            restore_database(bad, self.path)
+        rescued = restore_database(backup, bad)
+        self.assertEqual(rescued.read_bytes(), b"Not sqlite")
+        verify_database(bad)
+
+    def test_I05_empty_database(self):
+        empty = create_database(self.folder / "empty.sqlite3")
+        client = create_app(empty).test_client()
+        for path in ("/", "/artworks", "/artists", "/customers", "/transactions", "/reports"):
+            with self.subTest(path=path):
+                self.assertEqual(client.get(path).status_code, 200)
+        self.assertIn(b"No completed sales yet", client.get("/").data)
+        self.assertIn(b"N/A", client.get("/reports").data)
+        self.assertIn(b"No eligible records yet", client.get("/records/sales/new").data)
+
+
+if __name__ == "__main__":
+    unittest.main()

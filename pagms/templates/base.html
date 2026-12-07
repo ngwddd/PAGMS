@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | PAGMS</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip">Skip to content</a>
+  <header class="site-head">
+    <div class="head-inner">
+      <a class="wordmark" href="{{ url_for('dashboard') }}"><span class="monogram" aria-hidden="true">P</span>Perth Art Gallery</a>
+      <nav aria-label="Main navigation">
+      {% for route, name in [('dashboard','Dashboard'), ('artworks','Artworks'), ('artists','Artists'), ('customers','Customers'), ('transactions','Transactions'), ('reports','Reports')] %}
+        <a href="{{ url_for(route) }}"{% if module == route %} aria-current="page"{% endif %}>{{ name }}</a>
+      {% endfor %}
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1" class="wrap">
+    {% for category, text in get_flashed_messages(with_categories=true) %}
+      <p class="notice {{ category }}" role="status">{{ text }}</p>
+    {% endfor %}
+    {% block body %}{% endblock %}
+  </main>
+</body>
+</html>

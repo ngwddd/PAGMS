@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% macro link(text, href, kind='secondary') -%}
+  <a class="button {{ kind }}" href="{{ href }}">{{ text }}</a>
+{%- endmacro %}
+{% macro table(columns, rows, empty='No records found.', slug=None, pk=None) -%}
+  {% if rows %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Results table">
+  <table>
+    <thead><tr>{% for field in columns %}<th scope="col"{% if field in currency %} class="numeric"{% endif %}>{{ label(field) }}</th>{% endfor %}{% if slug %}<th scope="col">Details</th>{% endif %}</tr></thead>
+    <tbody>{% for row in rows %}
+      <tr>
+        {% for field in columns %}<td{% if field in currency %} class="numeric{% if field == 'GrossProfit' and row[field] < 0 %} negative{% endif %}"{% endif %}>{{ cell(row, field) }}</td>{% endfor %}
+        {% if slug %}<td><a href="{{ url_for('detail', slug=slug, key=row[pk]) }}">View #{{ row[pk] }}</a></td>{% endif %}
+      </tr>
+    {% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">{{ empty }}</p>{% endif %}
+{%- endmacro %}
+{% macro search_bar() -%}
+  <form class="filters" method="get" action="{{ url_for(search_endpoint) }}">
+    {% for name, value in (fixed_filters or {}).items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    {% for name, text in filters %}
+      <div class="field">
+        <label for="filter-{{ name }}">{{ text }}</label>
+        <input id="filter-{{ name }}" name="{{ name }}"{% if 'price' in name %} inputmode="decimal"{% else %} type="search"{% endif %} value="{{ request.args.get(name, '') }}">
+      </div>
+    {% endfor %}
+    <button type="submit">Apply filters</button>
+    <a class="button secondary" href="{{ url_for(search_endpoint) }}">Clear</a>
+  </form>
+{%- endmacro %}
+{% macro open_table(rows) -%}
+  {% if rows %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Available artwork table">
+  <table>
+    <thead><tr><th scope="col">Artwork</th><th scope="col">Artist</th><th scope="col">Category</th><th scope="col">Batch</th><th scope="col" class="numeric">Asking price</th><th scope="col">Actions</th></tr></thead>
+    <tbody>{% for row in rows %}
+      <tr>
+        <td><a href="{{ url_for('detail', slug='artworks', key=row.ArtID) }}">{{ row.Title }}</a></td>
+        <td>{{ row.Artist }}</td><td>{{ row.TypeName }}</td>
+        <td><a href="{{ url_for('detail', slug='acquisitions', key=row.AcquisitionID) }}">#{{ row.AcquisitionID }}</a></td>
+        <td class="numeric">{{ cell(row,'AskingPrice') }}</td>
+        <td><a href="{{ url_for('form', slug='sales', acquisition_id=row.AcquisitionID) }}">Sell</a></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No available artworks match these filters.</p>{% endif %}
+{%- endmacro %}
+
+{% block body %}
+<header class="page-heading">
+  <div>
+    {% if mode in ('detail','form','delete') %}<a class="back" href="{{ url_for(module) }}">← Back to {{ module|capitalize }}</a>{% endif %}
+    <h1>{{ title }}</h1>
+    {% if mode == 'dashboard' %}<p>Gallery holdings and completed sales across all dates.</p>{% endif %}
+    {% if mode == 'reports' %}<p>Financial and inventory figures in Australian dollars.</p>{% endif %}
+  </div>
+  {% if mode == 'directory' and slug %}
+    <div class="actions">
+      {% if slug == 'artworks' %}{{ link('Categories', url_for('art_types')) }}{{ link('Available artwork', url_for('available')) }}{% endif %}
+      {% if slug == 'customers' and request.endpoint != 'non_buyers' %}{{ link('Non-buyers', url_for('non_buyers')) }}{% endif %}
+      {{ link('New ' ~ entities[slug][1]|lower, url_for('form', slug=slug), 'primary') }}
+    </div>
+  {% elif mode == 'transactions' %}
+    <div class="actions">{{ link('Record sale', url_for('form', slug='sales')) }}{{ link('Record acquisition', url_for('form', slug='acquisitions'), 'primary') }}</div>
+  {% elif mode == 'detail' and not locked %}
+    <div class="actions">
+      {% if entity == 'Artwork' %}{{ link('Acquire artwork', url_for('form', slug='acquisitions', art_id=key)) }}{% endif %}
+      {% if entity == 'Acquisition' %}{{ link('Record sale', url_for('form', slug='sales', acquisition_id=key)) }}{% endif %}
+      {{ link('Edit', url_for('form', slug=slug, key=key), 'primary') }}
+      {{ link('Delete', url_for('delete', slug=slug, key=key), 'danger-outline') }}
+    </div>
+  {% endif %}
+</header>
+
+{% if mode == 'dashboard' %}
+  <div class="metric-grid">
+    {% for name, value, href in cards %}
+      <a class="metric" href="{{ href }}"><span>{{ name }}</span><strong>{{ value }}</strong></a>
+    {% endfor %}
+  </div>
+  <div class="dashboard-sections">
+    <section class="panel"><h2>Recent sales</h2>{{ table(('Title','SaleDate','SalePrice'), recent, 'No completed sales yet.') }}</section>
+    <section class="panel"><h2>Sales by category</h2>{{ table(('TypeName','SalesCount','Revenue'), category_sales, 'No completed sales yet.') }}</section>
+  </div>
+{% elif mode == 'directory' %}
+  {% if filters %}{{ search_bar() }}{% endif %}
+  {{ table(columns, rows, 'No records match these filters.', slug, pk) }}
+{% elif mode == 'available' %}
+  {{ search_bar() }}
+  {{ open_table(rows) }}
+{% elif mode == 'transactions' %}
+  <section class="panel" id="open"><h2>Open acquisitions</h2>{{ search_bar() }}{{ open_table(opened) }}</section>
+  <section class="panel lower" id="completed"><h2>Completed sales</h2>{{ table(('SaleDate','Title','AcquisitionID','SalePrice','GrossProfit'), sold, 'No completed sales yet.', 'sales', 'SaleID') }}</section>
+{% elif mode == 'reports' %}
+  <nav class="tabs" aria-label="Report types">
+    {% for slug, report in reports.items() %}<a href="{{ url_for('reports', slug=slug) }}"{% if active == slug %} aria-current="page"{% endif %}>{{ report[0] }}</a>{% endfor %}
+  </nav>
+  <section class="panel">
+    <div class="section-head"><h2>{{ report_title }}</h2>{{ link('Download CSV', export) }}</div>
+    {% if not inventory %}
+    <form class="filters" data-report-dates method="get" action="{{ url_for('reports', slug=active) }}">
+      <div class="field"><label for="start">Sale date from</label><input id="start" type="date" name="start" value="{{ filters_active.get('start','') }}"></div>
+      <div class="field"><label for="end">Sale date to</label><input id="end" type="date" name="end" value="{{ filters_active.get('end','') }}"></div>
+      <button type="submit">Apply dates</button>
+      <a class="button secondary" href="{{ url_for('reports', slug=active) }}">Clear dates</a>
+    </form>
+    {% endif %}
+    {{ table(columns, rows, 'No sales in this period.') }}
+  </section>
+{% elif mode == 'detail' %}
+  {% if locked %}<p class="notice">Completed transaction. This record is read-only.</p>{% endif %}
+  <dl class="details">
+  {% for field in row %}
+    <div><dt>{{ label(field) }}</dt><dd>
+      {% if field in ['AcquisitionID','ArtID','CustomerID','ArtistID','TypeID'] and field != {'Artist':'ArtistID','Artwork':'ArtID','ArtType':'TypeID','Customer':'CustomerID','Acquisition':'AcquisitionID','Sale':'SaleID'}[entity] %}
+        <a href="{{ url_for('detail', slug={'AcquisitionID':'acquisitions','ArtID':'artworks','CustomerID':'customers','ArtistID':'artists','TypeID':'art-types'}[field], key=row[field]) }}">{{ row[field] }}</a>
+      {% else %}{{ cell(row,field) }}{% endif %}
+    </dd></div>
+  {% endfor %}
+  </dl>
+  {% if columns %}
+  <section class="panel lower">
+    <div class="section-head"><h2>{{ {'Artwork':'Transaction history','Customer':'Purchase history','Artist':'Associated artworks'}[entity] }}</h2>
+    {% if entity == 'Artist' %}{{ link('Open artwork directory', url_for('artworks', artist_id=key)) }}{% endif %}</div>
+    {{ table(columns, history, {'Artwork':'No acquisitions yet.','Customer':'No purchases yet','Artist':'No associated artworks.'}[entity], 'artworks' if entity in ('Artist','Customer') else 'acquisitions', 'ArtID' if entity in ('Artist','Customer') else 'AcquisitionID') }}
+  </section>
+  {% endif %}
+{% elif mode == 'form' %}
+  <form class="editor" method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% if error %}<p class="notice error" role="alert" tabindex="-1">{{ error }}</p>{% endif %}
+    <div class="form-grid">
+    {% for field in fields %}
+      <div class="field">
+        <label for="{{ field }}">{{ label(field) }}{% if field in currency %} (AUD){% endif %}{% if field in required %} <span aria-label="required">*</span>{% endif %}</label>
+        {% if field in options %}
+          <select id="{{ field }}" name="{{ field }}"{% if field in required %} required{% endif %}>
+            <option value="">{{ 'Choose a record' if options[field] else 'No eligible records yet' }}</option>
+            {% for id,name in options[field] %}<option value="{{ id }}"{% if values.get(field,'')|string == id|string %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select>
+        {% else %}
+          <input id="{{ field }}" name="{{ field }}" value="{{ values.get(field,'') }}"
+            type="{{ types.get(field, 'text') }}"{% if field in currency %} inputmode="decimal"{% elif field == 'Email' %} inputmode="email" autocomplete="email"{% endif %}
+            {% if field in limits %} maxlength="{{ limits[field] }}"{% endif %}
+            {% if types.get(field) == 'date' %} max="{{ today }}"{% endif %}{% if field in required %} required{% endif %}>
+        {% endif %}
+      </div>
+    {% endfor %}
+    </div>
+    <div class="actions"><button type="submit">Save record</button>{{ link('Cancel', cancel) }}</div>
+  </form>
+{% elif mode == 'delete' %}
+  <form class="editor" method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <p>Confirm that you want to delete this record. Only records without protected history or dependencies can be deleted.</p>
+    <div class="actions"><button class="danger" type="submit">Confirm deletion</button>{{ link('Cancel', url_for('detail', slug=slug, key=key)) }}</div>
+  </form>
+{% elif mode == 'error' %}
+  <p class="notice error" role="alert">{{ message }}</p>
+  {{ link('Go to dashboard', url_for('dashboard')) }}
+{% endif %}
+{% endblock %}

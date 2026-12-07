@@ -7,4 +7,5 @@ JOIN ArtType AS t USING (TypeID)
 WHERE instr(fold(w.Title), :title) > 0
   AND instr(fold(TRIM(ar.FirstName || ' ' || COALESCE(ar.LastName, ''))), :artist) > 0
   AND instr(fold(t.TypeName), :type) > 0
+  AND (:artist_id IS NULL OR ar.ArtistID = :artist_id)
 ORDER BY fold(w.Title), w.ArtID;

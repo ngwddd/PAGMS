@@ -1,77 +1,112 @@
 # Perth Art Gallery Management System
 
-Round 1 contains the executable SQLite database, fixture importer, core record
-services and reports. The Flask interface and local application launcher are
-Round 2 milestones.
+PAGMS records artworks, artists, categories, customers, acquisitions and sales
+in a local Flask and SQLite application based on the frozen six-entity design.
 
-## Set up the core on Windows
+## Start on Windows
 
-Run from the PAGMS repository root. The tested interpreter is Python 3.13.16.
-SQLite 3.37 or later is required for STRICT tables. Only the Python timezone
-data package is needed in Round 1.
+1. Install Python 3.13 with the Windows Python launcher.
+2. Run Setup_PAGMS.bat. Choose **D** for the synthetic teaching demo or **E**
+   for an empty database. Setup installs pinned dependencies into .venv. The
+   first installation normally requires network access.
+3. Run Start_PAGMS.bat. The launcher verifies the database and HTTP health,
+   then opens http://127.0.0.1:5000/.
+4. Press Ctrl+C in the launcher window to stop PAGMS. Restarting retains your data.
+
+Setup accepts --demo, --empty and --deps-only. On an existing database, use
+the independent seed command only if the database is empty. Choose another
+port or omit the browser launch with:
 
 ~~~powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m scripts.create_database
-.\.venv\Scripts\python.exe -m scripts.seed_database
+.\Start_PAGMS.bat --port 5050 --no-browser
+~~~
+
+Tested with Python 3.13.16, SQLite 3.53.1 and Flask 3.1.3. The minimum SQLite
+version for STRICT tables is 3.37. All browser assets are included locally.
+Railway is optional and has no role in local installation or use.
+
+## Daily operations
+
+- **Artworks** searches by title, artist or category. Open a record for its
+  batch history or start an acquisition from that artwork. Use the category
+  and available artwork links for their own listings.
+- **Artists** and **Customers** support creating and updating records, and
+  deleting records with no dependencies. An email alone can register a buyer.
+  Open a customer for purchase history or view the registered non-buyers.
+- **Transactions** records acquisitions and sales. Open batches allow asking
+  price edits and confirmed deletion. Completed sales and their acquisitions
+  are read-only.
+- **Reports** filters completed sales by inclusive sale dates. Inventory
+  valuation uses current open acquisitions. CSV uses the same report selection,
+  UTF-8 with BOM for spreadsheet compatibility, and AUD currency columns.
+
+## Empty database and demo fixture
+
+Run these from the repository root after setup. Creation refuses to overwrite
+an existing file. Seed import requires an empty database.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m scripts.create_database --db "data\class demo.sqlite3"
+.\.venv\Scripts\python.exe -m scripts.seed_database --db "data\class demo.sqlite3"
+.\Start_PAGMS.bat --db "data\class demo.sqlite3"
+~~~
+
+The seed command accepts --fixture for an approved local JSON file matching
+database/demo_fixture.json. The tracked demo preserves the teaching sample's
+relationships, amounts and approved ArtistID 8 date correction with synthetic
+contacts. Keep original source material, private fixtures and databases local.
+
+## Backup and restore
+
+Use a new output filename for each verified backup. Backups work while PAGMS
+is running or stopped. Stop PAGMS before restoring. Restoration preserves the
+previous database separately and verifies the replacement before installing it.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m scripts.backup_database --output "data\backups\gallery-001.sqlite3"
+.\.venv\Scripts\python.exe -m scripts.restore_database --backup "data\backups\gallery-001.sqlite3" --yes
+~~~
+
+Both commands accept --db. Store backups in a private location. If SQLite
+cannot read the previous database, restore retains its original bytes under
+an unverified filename.
+
+| Message | Action |
+| --- | --- |
+| Python or dependencies missing | Run Setup_PAGMS.bat. |
+| Database missing | Initialize through Setup or check the supplied --db path. |
+| Database in use | Stop the other PAGMS instance using that file. |
+| Port unavailable | Choose another --port. PAGMS leaves the existing listener running. |
+| Schema or integrity check failed | Stop PAGMS and restore a verified snapshot. |
+| Form expired | Open the form again and resubmit. Restart renews the local session key. |
+
+## Reproduce acceptance
+
+~~~powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m scripts.round1_evidence
 ~~~
 
-Creation and seeding are separate commands. An existing database is preserved.
-Import only accepts an empty database. Both commands accept a custom database
-path via the --db flag. The optional --fixture flag takes a validated JSON
-fixture with a structure matching database/demo_fixture.json. Keep any fixture
-containing personal data, original course material and runtime databases local.
-Use a path outside the repository for the original teacher fixture.
+Tests cover T01–T24 and T26–T30 across database, service and HTTP. T25 uses
+the requirement review and browser evidence. Automated tests use disposable
+databases. PAGMS_TEST_FIXTURE points core tests to an approved local fixture.
+The evidence command accepts --private-fixture and prints only its aggregates.
 
-## Query and update from Python
+For browser acceptance, provision Microsoft Edge and Playwright in a separate
+test environment. Start a disposable seeded database, then run
+tests/browser_smoke.py with --origin and --output. It performs real writes.
 
-~~~python
-from pagms.db import DEFAULT_DB
-from pagms.queries import run, average_cents
-from pagms.records import Records
+[SQL and table mapping](docs/round1-design.md) · [HTTP and acceptance](docs/round2-design.md) · [Changelog](CHANGELOG.md)
 
-summary, = run(DEFAULT_DB, "Q05", start="2020-08-25", end="2020-10-14")
-print(summary["Revenue"], average_cents(summary))
+## Input and financial conventions
 
-records = Records(DEFAULT_DB)
-key = records.create("ArtType", TypeName="Print")
-records.update("ArtType", key, TypeName="Limited Edition Print")
-records.delete("ArtType", key)
-~~~
+SQL binds all user data. Search uses literal Unicode case-folded substrings.
+SQLite NOCASE provides ASCII uniqueness. The service applies NFC and case
+folding for Unicode names and email under the write lock. Email validation
+requires one nonblank local part and a dotted domain and checks DNS label
+syntax after IDNA encoding. It does not test deliverability.
 
-Q01–Q12 SQL is in database/queries. Q13–Q15 use Records.create, Records.update
-and Records.delete, with parameter values bound by SQLite. Search uses Unicode
-case folding and literal substring matching. Report and listing parameters
-accept only their documented fields (see pagms/queries.py). Financial fields on
-service inputs accept decimal AUD strings with up to two decimal places and
-no currency symbols, sign, grouping or exponent. Database/service result amounts
-are integer Australian cents, except the SQL AVG column. For display use
-average_cents, which uses the exact total and count and rounds half up to the
-nearest cent. Empty averages and extrema are null for display as N/A.
-
-The Python service trims text, applies NFC and case folding for unique fields,
-and checks that uniqueness under a write transaction. SQLite also enforces
-ASCII case-insensitive uniqueness with NOCASE. Email accepts one nonblank local
-part (up to 64 characters, with no leading, trailing or consecutive periods)
-and a dotted domain with valid DNS labels after IDNA encoding. It does not test
-deliverability. Reported date endpoints are inclusive and use SaleDate.
-
-Completed sales and the acquisitions they close are read-only. Only asking
-price can be changed on an open acquisition. Deleting an open acquisition
-requires confirmed=True, and deleting a parent with dependent records is
-rejected. The SQLite connection enforces foreign keys and enables recursive
-triggers. Use the service or verified CLI for application writes.
-
-## Reproduce the fixture check
-
-The tracked demo fixture preserves the assignment's artwork and transaction
-relationships, dates and amounts with synthetic contacts. It contains the
-approved correction to ArtistID 8's death date. Test-only edge records are
-created by the tests in disposable databases. To verify the teacher transcription
-locally, set PAGMS_TEST_FIXTURE to its private path for the test run and pass the
-same path using --private-fixture to scripts.round1_evidence. The evidence command
-includes only aggregates from that optional fixture. Run it from a disposable
-copy if comparing different commits.
+Currency input uses decimal AUD strings with up to two decimal places. Money
+is stored in integer cents. Report averages use the exact total and count,
+rounded half up to the nearest cent. Unavailable monetary results are N/A on
+screen and empty in CSV.

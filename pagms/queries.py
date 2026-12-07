@@ -9,7 +9,7 @@ from .db import ROOT, DataError, Invalid, NotFound, connect, fold
 PERIOD = {"start": validate.calendar_date, "end": validate.calendar_date}
 PRICE = partial(validate.dollars)
 FILTERS = {
-    "Q01": {"title": 255, "artist": 201, "type": 50},
+    "Q01": {"title": 255, "artist": 201, "type": 50, "artist_id": validate.identifier},
     "Q02": {"nationality": 80},
     "Q03": {"name": 254, "email": 254, "country": 80},
     "Q04": {"min_price": PRICE, "max_price": PRICE},
@@ -29,6 +29,11 @@ def check_range(values, lower, upper):
 
 
 def run(path, query_id, /, **params):
+    with connect(path, readonly=True) as db:
+        return run_on(db, query_id, **params)
+
+
+def run_on(db, query_id, /, **params):
     if query_id not in FILTERS:
         raise Invalid("Unknown query.")
     filters = FILTERS[query_id]
@@ -46,8 +51,7 @@ def run(path, query_id, /, **params):
     check_range(values, "start", "end")
     check_range(values, "min_price", "max_price")
     try:
-        with connect(path, readonly=True) as db:
-            rows = [dict(row) for row in db.execute(SQL[query_id], values)]
+        rows = [dict(row) for row in db.execute(SQL[query_id], values)]
     except sqlite3.OperationalError as error:
         if str(error) == "integer overflow":
             raise DataError("The totals exceed SQLite's supported integer range.") from error
