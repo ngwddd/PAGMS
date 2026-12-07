@@ -31,3 +31,11 @@ the listed field names and text lengths from the frozen data dictionary.
 | Q13 | pagms/records.py, Records.create | All six |
 | Q14 | pagms/records.py, Records.update | Artist, ArtType, Artwork, Customer, open Acquisition |
 | Q15 | pagms/records.py, Records.delete | Unreferenced Artist, ArtType, Artwork, Customer and confirmed open Acquisition |
+
+---
+
+## 中文设计说明
+
+SQLite 保留冻结设计的六张表、32 个字段和五个必填外键。每个收购批次最多关联一笔销售，艺术品、客户或分类之间的引用受外键保护。数据库使用 STRICT 表、CHECK 约束和触发器检查字段范围及交易时序。
+
+Q01–Q04 处理作品、艺术家、客户检索和可售库存。Q05–Q08 计算销售及库存汇总。Q09–Q12 查询购买历史、注册非买家、毛利和收购历史。Q13–Q15 由统一的 Python 服务执行新增、编辑和删除，并对依赖关系及历史数据做校验。英文表格保留了逐条查询与源码的映射。

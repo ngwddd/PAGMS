@@ -26,3 +26,11 @@ The [README](README.md) covers setup, operation and recovery. The
 [requirement evaluation](docs/EVALUATION.md) and [query index](docs/round1-design.md)
 document the implemented behavior. The project execution reports and measured
 test artifacts accompany the local delivery.
+
+---
+
+## 中文发布说明
+
+PAGMS 1.0.2 包含六个英文管理模块、SQLite 事务校验、按日期筛选的报表、CSV 导出及本地备份恢复。本版保留精确金额汇总和过期表单保护，并在恢复时核对存储值是否符合应用的规范化规则。Windows CI 已覆盖完整的 Edge 操作流程。
+
+解压后运行 `Setup_PAGMS.bat` 选择脱敏演示库或空库，再运行 `Start_PAGMS.bat` 打开 `http://127.0.0.1:5000/`。按 Ctrl+C 停止服务。 [使用说明](README.md) · [需求评价](docs/EVALUATION.md)

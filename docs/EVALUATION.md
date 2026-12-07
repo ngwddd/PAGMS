@@ -52,3 +52,23 @@ correction workflow with versioned records. For a larger collection, measure
 search and report latency on representative data before changing indexes or
 adding pagination. A larger operational deployment would also need a tested
 backup schedule and restoration drill.
+
+---
+
+## 中文评价
+
+PAGMS 1.0.2 沿用 Part A 的六实体设计。Windows 验收在干净副本上使用脱敏数据完成，教师样表仅用于本地 SQL 和业务服务回归。
+
+| 需求 | 实现及证据 |
+| --- | --- |
+| FR01–FR02 客户、艺术家和作品 | 邮箱登记、购买历史、非买家列表，以及按艺术家和类别查询作品。Q01–Q03、Q09–Q10。 |
+| FR03–FR04 收购和销售 | 使用独立收购批次，校验日期、价格和客户。成交后保留只读历史。T11、T13–T17、T24、T26。 |
+| FR05–FR07 库存、维护与报表 | 从未售批次派生库存，增改删走同一业务层，按成交日期查看收入、库存、毛利和客户购买记录。Q04–Q15。 |
+| DR01–DR03 数据结构与字段校验 | 六表、32 个字段、正整数主键；数据库和 Python 共同校验输入范围。T01、T07–T12。 |
+| DR04–DR06 关系、交易一致性与 SQL | 五个外键、单批单售、互斥持有期，以及聚合、分组、联结、计算和别名。T09、T17、T24、T27、Q01–Q12。 |
+| PR01–PR04 技术和分层 | Flask、SQLite、HTML、CSS 和本地 JavaScript；独立建库与种子；参数绑定和可读的 HTTP 错误。 |
+| NFR01–NFR03 易用、可靠和可维护 | 六个英文页面、窄屏和键盘操作、CSV、旧表单保护、备份恢复、固定依赖及可复跑测试。 |
+
+按收购 ID 匹配每次成交，能准确保留同一作品在不同批次的成本和毛利。以整数分保存金额，报表按成交日期筛选。本版本面向本地使用，备份和恢复由操作者主动执行。调整作品分类会重新分配历史报表的分组，已成交记录保持只读。性能指标来自课堂样本规模。
+
+若未来需要更正历史交易，可设计可追溯的审批流程。若要支持更大规模的馆藏，先用代表性数据检查分页、索引和恢复流程。

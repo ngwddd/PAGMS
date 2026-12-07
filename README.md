@@ -5,6 +5,7 @@ in a local Flask and SQLite application based on the frozen six-entity design.
 
 Version 1.0.2. See the [release notes](RELEASE_NOTES.md) and
 [requirement evaluation](docs/EVALUATION.md).
+[Read the Chinese guide](#中文说明).
 
 ## Start on Windows
 
@@ -89,7 +90,7 @@ an unverified filename.
 | Port unavailable | Choose another --port. PAGMS leaves the existing listener running. |
 | Schema or integrity check failed | Stop PAGMS and restore a verified snapshot. |
 | Form expired | Open the form again and resubmit. Restart renews the local session key. |
-| Record changed or was replaced | Reopen the record and review it before editing or deleting again. |
+| This form is out of date | Reopen the record and review it before editing or deleting again. |
 
 ## Reproduce acceptance
 
@@ -126,3 +127,38 @@ Q06 inventory cost and Q07 grouped gross profit use the SUM_CENTS aggregate
 registered by pagms.db.connect. It accumulates Python integers, and the SQL
 adapter restores the returned decimal text to integer cents. This preserves
 the full total and the existing per-record amount rules.
+
+---
+
+## 中文说明
+
+PAGMS 是一个在 Windows 本地运行的画廊管理系统，使用 Flask 和 SQLite 管理艺术品、艺术家、类别、客户、收购与成交。当前版本为 1.0.2。 [发布说明](RELEASE_NOTES.md) · [需求评价](docs/EVALUATION.md)
+
+### 安装和启动
+
+1. 安装 Python 3.13，并确保可用 Windows Python 启动器或在 PATH 中找到 Python。
+2. 运行 `Setup_PAGMS.bat`。选择 **D** 装载脱敏演示数据，或按 **E** 创建空库。首次安装依赖通常需要联网。
+3. 运行 `Start_PAGMS.bat`。启动器完成数据库检查和 HTTP 健康检查后，会打开 `http://127.0.0.1:5000/`。
+4. 在启动窗口按 Ctrl+C 停止服务。再次启动时，应用会读取原有数据。
+
+端口占用时，可运行 `.\Start_PAGMS.bat --port 5050`。添加 `--no-browser` 可以只启动服务。另有 `--db` 可指定本地数据库路径。
+
+### 日常使用
+
+- **Artworks** 按题名、艺术家或类别搜索作品，查看收购批次和库存。
+- **Artists** 和 **Customers** 用于管理艺术家与客户。客户可仅凭邮箱登记，随后查看购买历史。
+- **Transactions** 用于登记收购和销售。未成交批次可调整标价或确认删除，已成交记录及对应的收购批次为只读。
+- **Reports** 提供销售、库存及毛利报表。日期筛选包含起止两天，CSV 按当前筛选导出，金额单位为澳元。
+
+### 备份、恢复和测试
+
+备份可以在应用运行时执行。恢复前先停止应用。恢复会校验备份的结构和业务规则，并保留旧库。如果锁阻塞备份约两秒，命令会提示重试并清理不完整的文件。
+
+~~~powershell
+.\.venv\Scripts\python.exe -m scripts.backup_database --output "data\backups\gallery-001.sqlite3"
+.\.venv\Scripts\python.exe -m scripts.restore_database --backup "data\backups\gallery-001.sqlite3" --yes
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m scripts.round1_evidence
+~~~
+
+提交编辑或删除时若提示表单过期，请重新打开记录并核对内容。仓库附带脱敏演示数据，教师原件、私有夹具和运行库保存在本地。 [SQL 与数据表](docs/round1-design.md) · [页面与验收](docs/round2-design.md) · [版本记录](CHANGELOG.md)

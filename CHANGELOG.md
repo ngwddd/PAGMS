@@ -40,3 +40,26 @@
 - Added the six SQLite tables and five foreign keys from the frozen Part A design. Added indexes, domain checks and triggers without changing the 32 fields.
 - Added atomic fixture import, Perth date validation, parameterized record maintenance and closed-interval acquisition and sale rules.
 - Added Q01–Q12 reporting SQL, Q13–Q15 record services, an independent arithmetic check and an executable core acceptance suite.
+
+---
+
+## 中文版本记录
+
+### 1.0.2
+
+- 恢复时检查存储字段是否符合应用的规范化规则。
+- Windows CI 增加完整 Edge 交互验收和启动计时，工作流组件更新至 Node.js 24。
+- 正式纳入此前的维护修复，沿用六表数据模型。
+
+### 1.0.1 维护候选版
+
+- 防止过期的编辑或删除表单作用于复用同一 ID 的新记录。
+- 拒绝结构异常的备份，并在锁持续阻塞备份时提示重试。
+- 保持超出 SQLite 64 位整数范围的金额汇总精确到分，增强备份与恢复的业务校验。
+- 支持从 PATH 调用 Python 3.13，并加入独立 Windows 验收流程。
+
+### 1.0.0
+
+- 发布通过第三轮验收的 Windows 本地应用，附需求评价与操作说明。
+- R2 完成六个英文模块、CSV、一键启动、备份恢复和浏览器验收。
+- R1 完成六表结构、五个外键、事务保护、SQL 查询与样表复算。
