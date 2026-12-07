@@ -122,6 +122,7 @@ FIELDS = {
         "SaleDate": partial(calendar_date, required=True), "SalePrice": dollars,
     },
 }
+MONEY_FIELDS = {"AcquisitionCost", "AskingPrice", "SalePrice"}
 
 
 def fields_for(entity, values):
@@ -141,3 +142,12 @@ def record_rules(entity, fields):
         if post_code and fields["Country"] in ("Australia", "New Zealand"):
             if not re.fullmatch(r"[0-9]{4}", post_code):
                 raise Invalid("PostCode must contain four digits for Australia or New Zealand.")
+
+
+def validate_stored_record(entity, fields):
+    inputs = dict(fields)
+    for name in inputs.keys() & MONEY_FIELDS:
+        cents = identifier(inputs[name], name)
+        whole, fraction = divmod(cents, 100)
+        inputs[name] = f"{whole}.{fraction:02d}"
+    record_rules(entity, fields_for(entity, inputs))

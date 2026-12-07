@@ -5,6 +5,7 @@ import sqlite3
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from pagms.db import Conflict, DataError, connect, create_database
 from pagms.maintenance import backup_database, maintenance_lock, restore_database, verify_database
@@ -191,6 +192,92 @@ class TestRoundTwo(unittest.TestCase):
         self.assertIn(b"No completed sales yet", client.get("/").data)
         self.assertIn(b"N/A", client.get("/reports").data)
         self.assertIn(b"No eligible records yet", client.get("/records/sales/new").data)
+
+    def test_large_cost_totals_in_dashboard_reports_and_csv(self):
+        original_inventory = run(self.path, "Q06")[0]["InventoryCost"]
+        acquisitions = [
+            self.records.create(
+                "Acquisition", ArtID=art, AcquisitionDate="2024-01-01",
+                AcquisitionCost="92233720368547758.07", AskingPrice="10000",
+            )
+            for art in (1, 5)
+        ]
+        cost = 9223372036854775807
+        self.assertEqual(run(self.path, "Q06")[0]["InventoryCost"], original_inventory + 2 * cost)
+        for url in ("/", "/reports/inventory"):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b"A$184,467,440,740,617,516.14", response.data)
+        response = self.client.get("/reports/inventory?format=csv")
+        row, = csv.DictReader(io.StringIO(response.data.decode("utf-8-sig")))
+        self.assertEqual(row["Inventory cost (AUD)"], "184467440740617516.14")
+
+        for acquisition in acquisitions:
+            self.records.create("Sale", AcquisitionID=acquisition, CustomerID=1,
+                                SaleDate="2024-01-01", SalePrice="10000")
+        row, = run(self.path, "Q07", start="2024-01-01", end="2024-01-01")
+        self.assertEqual(row["GrossProfit"], 2 * (1_000_000 - cost))
+        self.assertEqual(run(self.path, "Q06")[0]["InventoryCost"], original_inventory)
+        response = self.client.get("/reports/sales-by-artist?start=2024-01-01&format=csv")
+        row, = csv.DictReader(io.StringIO(response.data.decode("utf-8-sig")))
+        self.assertEqual(row["Gross profit (AUD)"], "-184467440737075516.14")
+        self.assertEqual(self.client.get("/").status_code, 200)
+        response = self.client.get("/reports/sales-by-artist?start=2024-01-01")
+        self.assertIn(b"-A$184,467,440,737,075,516.14", response.data)
+
+    def test_restore_rejects_sql_valid_business_violations(self):
+        attempts = (
+            ("future date", "in the future",
+             (("INSERT INTO Artist(FirstName, DateOfBirth) VALUES (?,?)", ("Example", "9998-01-01")),)),
+            ("duplicate category", "duplicate values for TypeName",
+             (("INSERT INTO ArtType(TypeName) VALUES (?)", ("Straße",)),
+              ("INSERT INTO ArtType(TypeName) VALUES (?)", ("STRASSE",)))),
+            ("duplicate email", "duplicate values for Email",
+             (("INSERT INTO Customer(Email) VALUES (?)", ("ß@example.test",)),
+              ("INSERT INTO Customer(Email) VALUES (?)", ("ss@example.test",)))),
+        )
+        previous = self.path.read_bytes()
+        for index, (name, message, statements) in enumerate(attempts):
+            with self.subTest(name=name):
+                source = backup_database(self.path, self.folder / f"candidate-{index}.sqlite3")
+                with connect(source) as raw:
+                    for sql, values in statements:
+                        raw.execute(sql, values)
+                    self.assertEqual(raw.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+                with self.assertRaisesRegex(DataError, message):
+                    restore_database(source, self.path)
+                self.assertEqual(self.path.read_bytes(), previous)
+
+    def test_restore_rechecks_transaction_history(self):
+        source = backup_database(self.path, self.folder / "historical-copy.sqlite3")
+        with connect(source) as raw:
+            sql, = raw.execute("SELECT sql FROM sqlite_schema WHERE name='Acquisition_NoOverlap'").fetchone()
+            raw.execute("DROP TRIGGER Acquisition_NoOverlap")
+            raw.execute("""
+                INSERT INTO Acquisition(ArtID, AcquisitionDate, AcquisitionCost, AskingPrice)
+                VALUES (9, '2024-01-01', 1000000, 1000000)
+            """)
+            raw.execute(sql)
+            self.assertEqual(raw.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        previous = self.path.read_bytes()
+        with self.assertRaisesRegex(DataError, "overlapping acquisition periods"):
+            restore_database(source, self.path)
+        self.assertEqual(self.path.read_bytes(), previous)
+
+    def test_restore_rolls_back_if_installed_database_verification_fails(self):
+        backup = backup_database(self.path, self.folder / "known-good.sqlite3")
+        customer = self.records.create("Customer", Email="previous@example.test")
+
+        def fail_installed_path(path):
+            if path == self.path:
+                raise DataError("Installed database failed verification.")
+            verify_database(path)
+
+        with patch("pagms.maintenance.verify_database", side_effect=fail_installed_path):
+            with self.assertRaisesRegex(DataError, "Installed database"):
+                restore_database(backup, self.path)
+        verify_database(self.path)
+        self.assertEqual(self.records.get("Customer", customer)["Email"], "previous@example.test")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,5 @@
 import csv
 import io
-from decimal import Decimal
 
 from .queries import average_cents
 
@@ -37,10 +36,11 @@ def label(field):
 
 
 def amount(cents, *, formatted=False):
-    value = Decimal(cents) / 100
+    dollars, remainder = divmod(abs(cents), 100)
+    sign = "-" if cents < 0 else ""
     if formatted:
-        return f"-A${-value:,.2f}" if value < 0 else f"A${value:,.2f}"
-    return f"{value:.2f}"
+        return f"{sign}A${dollars:,}.{remainder:02d}"
+    return f"{sign}{dollars}.{remainder:02d}"
 
 
 def cell(row, field):

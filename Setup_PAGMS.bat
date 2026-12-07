@@ -4,12 +4,17 @@ cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
     py -3.13 --version >nul 2>&1
     if errorlevel 1 (
-        py -V:Astral/CPython3.13 -m venv .venv
+        python -c "import sys; raise SystemExit(sys.version_info[:2] != (3, 13))" >nul 2>&1
+        if errorlevel 1 (
+            py -V:Astral/CPython3.13 -m venv .venv
+        ) else (
+            python -m venv .venv
+        )
     ) else (
         py -3.13 -m venv .venv
     )
     if errorlevel 1 (
-        echo PAGMS needs Python 3.13 and the Windows Python launcher. 1>&2
+        echo PAGMS needs Python 3.13 from the Windows Python launcher or PATH. 1>&2
         exit /b 1
     )
 )

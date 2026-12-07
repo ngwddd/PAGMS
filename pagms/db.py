@@ -32,6 +32,19 @@ def fold(value):
     return unicodedata.normalize("NFC", value.strip()).casefold()
 
 
+class _ExactCentsSum:
+    def __init__(self):
+        self.total = 0
+
+    def step(self, cents):
+        if cents is not None:
+            self.total += cents
+
+    def finalize(self):
+        # SQLite's callback protocol cannot return integers larger than int64.
+        return str(self.total)
+
+
 @contextmanager
 def connect(path, *, readonly=False):
     mode = "ro" if readonly else "rw"
@@ -44,6 +57,7 @@ def connect(path, *, readonly=False):
         if db.execute("PRAGMA foreign_keys").fetchone()[0] != 1:
             raise DataError("SQLite foreign keys are unavailable.")
         db.create_function("fold", 1, lambda value: fold(value or ""), deterministic=True)
+        db.create_aggregate("SUM_CENTS", 1, _ExactCentsSum)
         yield db
     finally:
         db.close()

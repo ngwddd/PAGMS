@@ -6,9 +6,12 @@ in a local Flask and SQLite application based on the frozen six-entity design.
 Version 1.0.0. See the [release notes](RELEASE_NOTES.md) and
 [requirement evaluation](docs/EVALUATION.md).
 
+The v1.0.1 maintenance branch includes exact high-value totals and stronger
+backup checks. It uses the same database schema as v1.0.0.
+
 ## Start on Windows
 
-1. Install Python 3.13 with the Windows Python launcher.
+1. Install Python 3.13 with the Windows Python launcher or add it to PATH.
 2. Run Setup_PAGMS.bat. Choose **D** for the synthetic teaching demo or **E**
    for an empty database. Setup installs pinned dependencies into .venv. The
    first installation normally requires network access.
@@ -64,6 +67,9 @@ contacts. Keep original source material, private fixtures and databases local.
 Use a new output filename for each verified backup. Backups work while PAGMS
 is running or stopped. Stop PAGMS before restoring. Restoration preserves the
 previous database separately and verifies the replacement before installing it.
+Backup and restore checks include the data rules used by normal record forms
+and the acquisition/sale timeline. A failed check of the installed replacement
+restores the preserved previous database.
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m scripts.backup_database --output "data\backups\gallery-001.sqlite3"
@@ -113,3 +119,8 @@ Currency input uses decimal AUD strings with up to two decimal places. Money
 is stored in integer cents. Report averages use the exact total and count,
 rounded half up to the nearest cent. Unavailable monetary results are N/A on
 screen and empty in CSV.
+
+Q06 inventory cost and Q07 grouped gross profit use the SUM_CENTS aggregate
+registered by pagms.db.connect. It accumulates Python integers, and the SQL
+adapter restores the returned decimal text to integer cents. This preserves
+the full total and the existing per-record amount rules.

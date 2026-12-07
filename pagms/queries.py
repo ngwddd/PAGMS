@@ -8,6 +8,7 @@ from .db import ROOT, DataError, Invalid, NotFound, connect, fold
 
 PERIOD = {"start": validate.calendar_date, "end": validate.calendar_date}
 PRICE = partial(validate.dollars)
+EXACT_CENTS = {"Q06": "InventoryCost", "Q07": "GrossProfit"}
 FILTERS = {
     "Q01": {"title": 255, "artist": 201, "type": 50, "artist_id": validate.identifier},
     "Q02": {"nationality": 80},
@@ -58,6 +59,10 @@ def run_on(db, query_id, /, **params):
         raise
     if not rows and query_id in ("Q09", "Q12"):
         raise NotFound("Customer does not exist." if query_id == "Q09" else "Artwork does not exist.")
+    if query_id in EXACT_CENTS:
+        column = EXACT_CENTS[query_id]
+        for row in rows:
+            row[column] = int(row[column])
     return rows
 
 

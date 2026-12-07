@@ -1,11 +1,14 @@
 import os
+import shutil
 import sqlite3
 import tempfile
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .db import SCHEMA, Conflict, DataError, connect
+from .db import SCHEMA, Conflict, DataError, Invalid, connect
+from .records import KEYS, UNIQUE
+from .validation import validate_stored_record
 
 
 @contextmanager
@@ -45,6 +48,36 @@ def signature(db):
     ]
 
 
+def verify_business_rules(db):
+    for entity, key in KEYS.items():
+        for row in db.execute(f"SELECT * FROM {entity}"):
+            fields = dict(row)
+            record_id = fields.pop(key)
+            try:
+                validate_stored_record(entity, fields)
+            except Invalid as problem:
+                raise DataError(f"{entity} #{record_id} violates data rules. {problem}") from None
+    for entity, field in UNIQUE.items():
+        duplicate = db.execute(f"""
+            SELECT 1 FROM {entity} GROUP BY fold({field}) HAVING COUNT(*) > 1 LIMIT 1
+        """).fetchone()
+        if duplicate is not None:
+            raise DataError(f"{entity} contains duplicate values for {field}.")
+
+    previous_artwork, previous_sale_date = None, None
+    timeline = db.execute("""
+        SELECT a.ArtID, a.AcquisitionDate, s.SaleDate
+        FROM Acquisition AS a LEFT JOIN Sale AS s USING (AcquisitionID)
+        ORDER BY a.ArtID, a.AcquisitionDate, a.AcquisitionID
+    """)
+    for artwork, acquisition_date, sale_date in timeline:
+        if sale_date is not None and sale_date < acquisition_date:
+            raise DataError(f"Artwork #{artwork} contains a sale dated before its acquisition.")
+        if artwork == previous_artwork and (previous_sale_date is None or previous_sale_date >= acquisition_date):
+            raise DataError(f"Artwork #{artwork} contains overlapping acquisition periods.")
+        previous_artwork, previous_sale_date = artwork, sale_date
+
+
 def verify_database(path):
     with closing(sqlite3.connect(":memory:")) as reference:
         reference.execute("PRAGMA foreign_keys = ON")
@@ -52,12 +85,14 @@ def verify_database(path):
         expected = signature(reference)
     try:
         with connect(path, readonly=True) as db:
+            db.execute("BEGIN")
             if signature(db) != expected:
                 raise DataError("This file does not match the PAGMS schema.")
             if [row[0] for row in db.execute("PRAGMA integrity_check")] != ["ok"]:
                 raise DataError("Database integrity check failed. Restore a verified backup.")
             if db.execute("PRAGMA foreign_key_check").fetchone() is not None:
                 raise DataError("Database contains broken record references. Restore a verified backup.")
+            verify_business_rules(db)
     except sqlite3.Error as error:
         raise DataError("Cannot read the PAGMS database. Check the path or use a verified backup.") from error
 
@@ -96,11 +131,16 @@ def restore_database(source, target):
             try:
                 backup_database(target, prior)
             except (DataError, sqlite3.DatabaseError):
-                # Preserve the original bytes when a damaged file cannot be
-                # opened or copied by SQLite. The application is stopped.
+                # Retain the original bytes if a verified snapshot is impossible.
                 prior = prior.with_name(prior.stem + "-unverified.sqlite3")
                 with target.open("rb") as current, prior.open("xb") as copy:
-                    import shutil
                     shutil.copyfileobj(current, copy)
             os.replace(replacement, target)
+            try:
+                verify_database(target)
+            except BaseException:
+                rollback = Path(directory) / "previous.sqlite3"
+                shutil.copyfile(prior, rollback)
+                os.replace(rollback, target)
+                raise
     return prior

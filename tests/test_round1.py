@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Barrier
 
-from pagms.db import Conflict, DataError, Invalid, NotFound, connect, create_database, write_transaction
+from pagms.db import Conflict, Invalid, NotFound, connect, create_database, write_transaction
 from pagms.queries import average_cents, run
 from pagms.records import KEYS, Records, insert
 from pagms.seed import DEMO, load_fixture, seed_database
@@ -242,9 +242,9 @@ class RoundOne(unittest.TestCase):
         self.assertEqual(len(self.query("Q12", id=1)), 1)
         batch = self.acquire(cost="122.05")
         self.assertEqual(self.records.get("Acquisition", batch)["AcquisitionCost"], 12205)
+        inventory_cost = self.query("Q06")[0]["InventoryCost"]
         self.acquire(art=2, cost="92233720368547758.07")
-        with self.assertRaisesRegex(DataError, "integer range"):
-            self.query("Q06")
+        self.assertEqual(self.query("Q06")[0]["InventoryCost"], inventory_cost + 9223372036854775807)
 
     def test_T13_duplicate_sale(self):
         self.seed()

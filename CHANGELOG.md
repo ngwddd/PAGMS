@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 — Maintenance candidate
+
+- Keep inventory cost and grouped profit totals exact beyond SQLite's signed
+  64-bit range. Dashboard, reports and CSV keep the integer cents.
+- Verify business rules on backups and restored files, including date, Unicode
+  uniqueness and transaction history checks. Recover the previous database if
+  the installed replacement fails verification.
+- Accept a Python 3.13 interpreter on PATH during fresh Windows setup and add
+  independently runnable Windows acceptance checks.
+
 ## 1.0.0 — 2026-12-07
 
 - Promoted the validated local application after the Round 3 acceptance review.
