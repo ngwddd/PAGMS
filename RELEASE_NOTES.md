@@ -1,0 +1,22 @@
+# PAGMS v1.0.0
+
+This release delivers the Windows local application from the frozen Part A
+design. It includes six English modules, validated record maintenance,
+inventory and sales reports, date-filtered CSV downloads, and SQLite backup
+and restore scripts.
+
+## Run the local release
+
+1. Extract the source ZIP into a writable directory.
+2. Run Setup_PAGMS.bat and select the synthetic demo or an empty database.
+3. Run Start_PAGMS.bat to open http://127.0.0.1:5000/.
+4. Use Ctrl+C in the launcher window to stop the server.
+
+The initial setup installs the pinned packages. After installation the local
+application runs using local assets. Source ZIPs use the synthetic demo
+fixture. The private teacher data and original attachments stay local.
+
+The [README](README.md) covers setup, operation and recovery. The
+[requirement evaluation](docs/EVALUATION.md) and [query index](docs/round1-design.md)
+document the implemented behavior. The project execution reports and measured
+test artifacts accompany the local delivery.

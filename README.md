@@ -3,6 +3,9 @@
 PAGMS records artworks, artists, categories, customers, acquisitions and sales
 in a local Flask and SQLite application based on the frozen six-entity design.
 
+Version 1.0.0. See the [release notes](RELEASE_NOTES.md) and
+[requirement evaluation](docs/EVALUATION.md).
+
 ## Start on Windows
 
 1. Install Python 3.13 with the Windows Python launcher.

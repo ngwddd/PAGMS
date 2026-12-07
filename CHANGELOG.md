@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 — 2026-12-07
+
+- Promoted the validated local application after the Round 3 acceptance review.
+- Added release notes and the requirement-by-requirement evaluation.
+- The frozen six-table data model and query contracts carry over from the release candidate.
+
 ## 0.2.0-rc.1 — R2
 
 - Connected six English modules to the Round 1 database and shared services.
