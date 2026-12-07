@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2 — Final Stabilisation
+
+- Reject stored field values that differ from application normalization during
+  database verification and restore.
+- Run full Edge interaction and startup timing in Windows CI. Use pinned
+  Node.js 24 versions of the GitHub Actions components.
+- Release the previous maintenance fixes with the frozen six-table schema.
+
 ## 1.0.1 — Maintenance candidate
 
 - Reject stale edit and delete forms, including when SQLite reuses an ID for

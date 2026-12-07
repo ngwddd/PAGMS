@@ -1,6 +1,6 @@
 # PAGMS Part B evaluation
 
-Version 1.0.0 uses the six-entity Part A design. The Windows application
+Version 1.0.2 uses the six-entity Part A design. The Windows application
 provides a local dashboard, artwork, artist and customer directories, acquisition
 and sale forms, and filtered reports with CSV. The acceptance evidence was
 collected on a freshly extracted copy with synthetic contacts. The original
@@ -28,7 +28,7 @@ teaching fixture was used locally for the matching SQL and service regression.
 | PR03 Database scripts | Separate commands create an empty database and import the teaching data. They guard against overwriting or reseeding. T01–T02 and T28. |
 | PR04 Validation and error handling | Bound SQL parameters and validated form inputs. Useful errors for dates, malformed data, missing records, duplicates and busy databases. T09–T17, T22 and I06. |
 | NFR01 Usability | Six English modules, accessible labels, keyboard focus, working actions, responsive tables, readable reports and CSV. I05 and I07. |
-| NFR02 Reliability | Failed operations roll back. Concurrent attempts produce one winner. Verified snapshots restore consistent data. T24, T27 and I04. |
+| NFR02 Reliability | Failed operations roll back. Concurrent attempts produce one winner. Two browser tabs cannot use a stale confirmation to delete a replacement record. Snapshots with mismatched stored normalization are rejected. T24, T27, I04 and Windows Edge acceptance. |
 | NFR03 Maintainability | Readable SQL, shared services, pinned dependencies, setup and recovery instructions, a changelog and executable regression suites. |
 
 ## Strengths and limitations

@@ -77,6 +77,21 @@ def run_browser(origin, output):
         save(page)
         page.get_by_role("link", name="Delete", exact=True).click()
         expect(page.get_by_role("button", name="Confirm deletion")).to_be_visible()
+        other = context.new_page()
+        other.goto(origin + category + "/delete")
+        other.get_by_role("button", name="Confirm deletion").click()
+        header(other, "Categories")
+        other.get_by_role("link", name="New category").click()
+        other.get_by_label("Category").fill("Proof printmaking")
+        assert save(other) == category
+        with page.expect_response(lambda response: response.request.method == "POST") as stale:
+            page.get_by_role("button", name="Confirm deletion").click()
+        assert stale.value.status == 409
+        expect(page.get_by_role("alert")).to_contain_text("out of date")
+        assert other.goto(origin + category).status == 200
+        expect(other.get_by_text("Proof printmaking", exact=True)).to_be_visible()
+        other.close()
+        page.goto(origin + category + "/delete")
         page.get_by_role("button", name="Confirm deletion").click()
         header(page, "Categories")
         assert page.goto(origin + category).status == 404
@@ -194,7 +209,8 @@ def run_browser(origin, output):
             "browser": "Microsoft Edge", "version": browser.version, "browser_page_latency": timings,
             "viewports": [1366, 390], "external_requests": 0, "javascript_errors": 0,
             "unexpected_http_5xx": 0, "persisted_customer": buyer, "acquisition": batch, "sale": sale,
-            "csv_rows": len(rows), "offline_mode": "browser intercept blocks any non-loopback request",
+            "csv_rows": len(rows), "stale_confirmation_status": stale.value.status,
+            "offline_mode": "browser intercept blocks any non-loopback request",
         }))
         browser.close()
 

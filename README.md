@@ -3,11 +3,8 @@
 PAGMS records artworks, artists, categories, customers, acquisitions and sales
 in a local Flask and SQLite application based on the frozen six-entity design.
 
-Version 1.0.0. See the [release notes](RELEASE_NOTES.md) and
+Version 1.0.2. See the [release notes](RELEASE_NOTES.md) and
 [requirement evaluation](docs/EVALUATION.md).
-
-The v1.0.1 maintenance branch includes exact high-value totals and stronger
-backup checks. It uses the same database schema as v1.0.0.
 
 ## Start on Windows
 
@@ -70,6 +67,8 @@ previous database separately and verifies the replacement before installing it.
 Backup and restore checks include the data rules used by normal record forms
 and the acquisition/sale timeline. A failed check of the installed replacement
 restores the preserved previous database.
+Verification rejects externally modified fields that differ from the application's
+normalized values and leaves the original backup intact.
 When a lock blocks a backup for about two seconds, the command stops with a
 retry message and clears the incomplete backup.
 

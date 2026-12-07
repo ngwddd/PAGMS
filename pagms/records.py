@@ -20,7 +20,7 @@ CHILDREN = {
     "Customer": ("Sale", "CustomerID"),
 }
 UNIQUE = {"ArtType": "TypeName", "Customer": "Email"}
-STALE_RECORD = "This record changed or was replaced. Reopen it before submitting again."
+STALE_RECORD = "This form is out of date. Reopen it before submitting again."
 
 
 def record(db, entity, key):

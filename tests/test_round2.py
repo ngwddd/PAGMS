@@ -274,6 +274,22 @@ class TestRoundTwo(unittest.TestCase):
             restore_database(source, self.path)
         self.assertEqual(self.path.read_bytes(), previous)
 
+    def test_restore_rejects_noncanonical_stored_values(self):
+        previous = self.path.read_bytes()
+        for name, field, sql, values in (
+            ("nonbreaking space", "FirstName", "UPDATE Customer SET FirstName=? WHERE CustomerID=1", ("\u00a0",)),
+            ("decomposed Unicode", "FirstName", "UPDATE Artist SET FirstName=? WHERE ArtistID=1", ("Cafe\u0301",)),
+            ("country alias", "Country", "UPDATE Customer SET Country=? WHERE CustomerID=1", ("AU",)),
+        ):
+            with self.subTest(name=name):
+                source = backup_database(self.path, self.folder / f"{name}.sqlite3")
+                with connect(source) as db:
+                    db.execute(sql, values)
+                    self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+                with self.assertRaisesRegex(DataError, f"{field} is not stored in its normalized form"):
+                    restore_database(source, self.path)
+                self.assertEqual(self.path.read_bytes(), previous)
+
     def test_restore_rolls_back_if_installed_database_verification_fails(self):
         backup = backup_database(self.path, self.folder / "known-good.sqlite3")
         customer = self.records.create("Customer", Email="previous@example.test")

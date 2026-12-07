@@ -150,4 +150,8 @@ def validate_stored_record(entity, fields):
         cents = identifier(inputs[name], name)
         whole, fraction = divmod(cents, 100)
         inputs[name] = f"{whole}.{fraction:02d}"
-    record_rules(entity, fields_for(entity, inputs))
+    normalized = fields_for(entity, inputs)
+    record_rules(entity, normalized)
+    for name, value in normalized.items():
+        if value != fields[name]:
+            raise Invalid(f"{name} is not stored in its normalized form.")

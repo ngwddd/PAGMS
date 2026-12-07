@@ -1,9 +1,15 @@
-# PAGMS v1.0.0
+# PAGMS v1.0.2 — Final Stabilisation
 
 This release delivers the Windows local application from the frozen Part A
 design. It includes six English modules, validated record maintenance,
 inventory and sales reports, date-filtered CSV downloads, and SQLite backup
 and restore scripts.
+
+The release preserves exact high-value reports and protects edit and delete forms
+against stale records. Backups and restores check normalized field values,
+business rules and the database structure. Backup commands report prolonged lock
+contention. Windows CI runs the full Edge workflow, including a stale deletion
+check, record maintenance, transactions and CSV.
 
 ## Run the local release
 
