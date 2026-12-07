@@ -1,0 +1,335 @@
+{
+  "Artist": [
+    {
+      "FirstName": "Henri",
+      "LastName": "Matisse",
+      "Nationality": "French",
+      "DateOfBirth": "1869-12-31",
+      "DateDeceased": "1954-11-03"
+    },
+    {
+      "FirstName": "Pablo",
+      "LastName": "Picasso",
+      "Nationality": "Spanish",
+      "DateOfBirth": "1881-10-25",
+      "DateDeceased": "1973-04-08"
+    },
+    {
+      "FirstName": "Salvador",
+      "LastName": "Dali",
+      "Nationality": "Spanish",
+      "DateOfBirth": "1904-05-11",
+      "DateDeceased": "1989-01-23"
+    },
+    {
+      "FirstName": "Claude",
+      "LastName": "Monet",
+      "Nationality": "French",
+      "DateOfBirth": "1840-11-14",
+      "DateDeceased": "1926-12-05"
+    },
+    {
+      "FirstName": "John",
+      "LastName": "Constable",
+      "Nationality": "English",
+      "DateOfBirth": "1776-06-11",
+      "DateDeceased": "1837-03-31"
+    },
+    {
+      "FirstName": "Damien",
+      "LastName": "Hirst",
+      "Nationality": "English",
+      "DateOfBirth": "1965-06-07",
+      "DateDeceased": null
+    },
+    {
+      "FirstName": "Vincent",
+      "LastName": "van Gogh",
+      "Nationality": "Dutch",
+      "DateOfBirth": "1853-03-30",
+      "DateDeceased": "1890-07-29"
+    },
+    {
+      "FirstName": "Albert",
+      "LastName": "Namatjira",
+      "Nationality": "Australian",
+      "DateOfBirth": "1902-07-28",
+      "DateDeceased": "1959-08-08"
+    }
+  ],
+  "ArtType": [
+    {
+      "TypeName": "Painting"
+    },
+    {
+      "TypeName": "Sculpture"
+    }
+  ],
+  "Artwork": [
+    {
+      "Title": "Luxembourg Gardens",
+      "ArtistID": 1,
+      "TypeID": 1
+    },
+    {
+      "Title": "For the Love of God",
+      "ArtistID": 6,
+      "TypeID": 2
+    },
+    {
+      "Title": "Impression, Sunrise",
+      "ArtistID": 4,
+      "TypeID": 1
+    },
+    {
+      "Title": "Coquelicots, La promenade - Poppies",
+      "ArtistID": 4,
+      "TypeID": 1
+    },
+    {
+      "Title": "Self-Portrait in a Striped T-shirt",
+      "ArtistID": 1,
+      "TypeID": 1
+    },
+    {
+      "Title": "Woman with Mustard Pot",
+      "ArtistID": 2,
+      "TypeID": 1
+    },
+    {
+      "Title": "The Persistence of Memory",
+      "ArtistID": 3,
+      "TypeID": 1
+    },
+    {
+      "Title": "The Hay Wain",
+      "ArtistID": 5,
+      "TypeID": 1
+    },
+    {
+      "Title": "The Starry Night",
+      "ArtistID": 7,
+      "TypeID": 1
+    },
+    {
+      "Title": "Van Gogh self-portrait",
+      "ArtistID": 7,
+      "TypeID": 1
+    },
+    {
+      "Title": "Blue Ranges",
+      "ArtistID": 8,
+      "TypeID": 1
+    }
+  ],
+  "Transactions": [
+    {
+      "Acquisition": {
+        "ArtID": 1,
+        "AcquisitionDate": "2019-05-15",
+        "AcquisitionCost": "120000",
+        "AskingPrice": "150000"
+      },
+      "Sale": {
+        "CustomerID": 1,
+        "SaleDate": "2021-12-12",
+        "SalePrice": "145000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 2,
+        "AcquisitionDate": "2017-02-15",
+        "AcquisitionCost": "1120000",
+        "AskingPrice": "1150000"
+      },
+      "Sale": {
+        "CustomerID": 3,
+        "SaleDate": "2021-08-12",
+        "SalePrice": "1145000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 3,
+        "AcquisitionDate": "2018-06-25",
+        "AcquisitionCost": "2145000",
+        "AskingPrice": "3145000"
+      },
+      "Sale": {
+        "CustomerID": 11,
+        "SaleDate": "2020-10-14",
+        "SalePrice": "3145000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 3,
+        "AcquisitionDate": "2021-01-22",
+        "AcquisitionCost": "400000",
+        "AskingPrice": "550000"
+      },
+      "Sale": {
+        "CustomerID": 1,
+        "SaleDate": "2021-01-22",
+        "SalePrice": "555000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 4,
+        "AcquisitionDate": "2020-02-25",
+        "AcquisitionCost": "130000",
+        "AskingPrice": "160000"
+      },
+      "Sale": {
+        "CustomerID": 2,
+        "SaleDate": "2021-06-02",
+        "SalePrice": "155000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 5,
+        "AcquisitionDate": "2020-07-06",
+        "AcquisitionCost": "250000",
+        "AskingPrice": "280000"
+      },
+      "Sale": {
+        "CustomerID": 4,
+        "SaleDate": "2022-02-06",
+        "SalePrice": "280000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 6,
+        "AcquisitionDate": "2019-09-14",
+        "AcquisitionCost": "150000",
+        "AskingPrice": "180000"
+      },
+      "Sale": {
+        "CustomerID": 9,
+        "SaleDate": "2020-08-25",
+        "SalePrice": "185000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 7,
+        "AcquisitionDate": "2020-11-12",
+        "AcquisitionCost": "650000",
+        "AskingPrice": "780000"
+      },
+      "Sale": {
+        "CustomerID": 10,
+        "SaleDate": "2020-12-05",
+        "SalePrice": "775000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 8,
+        "AcquisitionDate": "2015-05-23",
+        "AcquisitionCost": "4120000",
+        "AskingPrice": "4150000"
+      },
+      "Sale": {
+        "CustomerID": 13,
+        "SaleDate": "2018-12-02",
+        "SalePrice": "4145000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 9,
+        "AcquisitionDate": "2022-05-09",
+        "AcquisitionCost": "1650000",
+        "AskingPrice": "1780000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 10,
+        "AcquisitionDate": "2021-12-12",
+        "AcquisitionCost": "1850000",
+        "AskingPrice": "2780000"
+      }
+    },
+    {
+      "Acquisition": {
+        "ArtID": 11,
+        "AcquisitionDate": "2022-07-07",
+        "AcquisitionCost": "22000",
+        "AskingPrice": "30000"
+      }
+    }
+  ],
+  "Customer": [
+    {
+      "FirstName": "Avery",
+      "LastName": "Vale",
+      "Email": "visitor01@example.test"
+    },
+    {
+      "FirstName": "Robin",
+      "LastName": "Lane",
+      "Email": "visitor02@example.test"
+    },
+    {
+      "FirstName": "Iris",
+      "LastName": "Quinn",
+      "Email": "visitor03@example.test"
+    },
+    {
+      "FirstName": "Ellis",
+      "LastName": "Moss",
+      "Email": "visitor04@example.test"
+    },
+    {
+      "FirstName": "Remy",
+      "LastName": "Reed",
+      "Email": "visitor05@example.test"
+    },
+    {
+      "FirstName": "Sofia",
+      "LastName": "Bloom",
+      "Email": "visitor06@example.test"
+    },
+    {
+      "FirstName": "Jamie",
+      "LastName": "Finch",
+      "Email": "visitor07@example.test"
+    },
+    {
+      "FirstName": "Kiran",
+      "LastName": "Rowan",
+      "Email": "visitor08@example.test"
+    },
+    {
+      "FirstName": "Alex",
+      "LastName": "Fern",
+      "Email": "visitor09@example.test"
+    },
+    {
+      "FirstName": "Morgan",
+      "LastName": "Bay",
+      "Email": "visitor10@example.test"
+    },
+    {
+      "FirstName": "Sage",
+      "LastName": "Alder",
+      "Email": "visitor11@example.test"
+    },
+    {
+      "FirstName": "Dana",
+      "LastName": "Brook",
+      "Email": "visitor12@example.test"
+    },
+    {
+      "FirstName": "Taylor",
+      "LastName": "Marsh",
+      "Email": "visitor13@example.test"
+    }
+  ]
+}
