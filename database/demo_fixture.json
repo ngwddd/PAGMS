@@ -269,66 +269,109 @@
     {
       "FirstName": "Avery",
       "LastName": "Vale",
+      "City": "West Perth",
+      "State": "WA",
+      "PostCode": "6005",
+      "Country": "Australia",
+      "PhoneNumber": "0491 570 006",
       "Email": "visitor01@example.test"
     },
     {
       "FirstName": "Robin",
       "LastName": "Lane",
+      "City": "Darwin",
+      "State": "NT",
+      "PostCode": "0800",
+      "Country": "Australia",
+      "PhoneNumber": "+61 491 570 156",
       "Email": "visitor02@example.test"
     },
     {
       "FirstName": "Iris",
       "LastName": "Quinn",
+      "City": "Auckland",
+      "PostCode": "1010",
+      "Country": "New Zealand",
       "Email": "visitor03@example.test"
     },
     {
       "FirstName": "Ellis",
       "LastName": "Moss",
+      "City": "London",
+      "PostCode": "SW1A 1AA",
+      "Country": "United Kingdom",
+      "PhoneNumber": "+44 20 7946 0154",
       "Email": "visitor04@example.test"
     },
     {
-      "FirstName": "Remy",
-      "LastName": "Reed",
       "Email": "visitor05@example.test"
     },
     {
       "FirstName": "Sofia",
       "LastName": "Bloom",
+      "City": "Hobart",
+      "State": "TAS",
+      "PostCode": "7000",
+      "Country": "Australia",
       "Email": "visitor06@example.test"
     },
     {
       "FirstName": "Jamie",
       "LastName": "Finch",
+      "City": "Wellington",
+      "PostCode": "6011",
+      "Country": "New Zealand",
       "Email": "visitor07@example.test"
     },
     {
       "FirstName": "Kiran",
       "LastName": "Rowan",
+      "City": "Toronto",
+      "State": "ON",
+      "PostCode": "M5V 3L9",
+      "Country": "Canada",
       "Email": "visitor08@example.test"
     },
     {
       "FirstName": "Alex",
       "LastName": "Fern",
+      "City": "Adelaide",
+      "State": "SA",
+      "PostCode": "5000",
+      "Country": "Australia",
+      "PhoneNumber": "0491 570 157",
       "Email": "visitor09@example.test"
     },
     {
       "FirstName": "Morgan",
       "LastName": "Bay",
+      "City": "Christchurch",
+      "PostCode": "8011",
+      "Country": "New Zealand",
       "Email": "visitor10@example.test"
     },
     {
       "FirstName": "Sage",
       "LastName": "Alder",
+      "City": "Cardiff",
+      "PostCode": "CF10 1EP",
+      "Country": "United Kingdom",
+      "PhoneNumber": "07700 900116",
       "Email": "visitor11@example.test"
     },
     {
       "FirstName": "Dana",
       "LastName": "Brook",
+      "Country": "Australia",
       "Email": "visitor12@example.test"
     },
     {
       "FirstName": "Taylor",
       "LastName": "Marsh",
+      "City": "Montréal",
+      "State": "QC",
+      "PostCode": "H2Y 1C6",
+      "Country": "Canada",
       "Email": "visitor13@example.test"
     }
   ]

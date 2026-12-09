@@ -3,7 +3,7 @@
 PAGMS records artworks, artists, categories, customers, acquisitions and sales
 in a local Flask and SQLite application based on the frozen six-entity design.
 
-Version 1.0.2. See the [release notes](RELEASE_NOTES.md) and
+Version 1.0.3. Download the [Windows release package](https://github.com/ngwddd/PAGMS/releases/download/v1.0.3/PAGMS_v1.0.3_Windows.zip) or see the [release notes](RELEASE_NOTES.md) and
 [requirement evaluation](docs/EVALUATION.md).
 [Read the Chinese guide](#中文说明).
 
@@ -60,6 +60,15 @@ database/demo_fixture.json. The tracked demo preserves the teaching sample's
 relationships, amounts and approved ArtistID 8 date correction with synthetic
 contacts. Keep original source material, private fixtures and databases local.
 
+The v1.0.3 demo includes customers in Australia, New Zealand, the United
+Kingdom and Canada, with optional fields left blank on some records. Customer
+05 uses only an email address. Try searching Customers for name `lane`, email
+`visitor02` and country `Australia` together. Changing the country to `Canada`
+returns no matches. Australia and New Zealand accept four digits for a supplied
+postcode. Other countries can use postal text such as `SW1A 1AA` or `H2Y 1C6`.
+To see the revised demo alongside existing data, create and seed a separate
+demo database using the commands above.
+
 ## Backup and restore
 
 Use a new output filename for each verified backup. Backups work while PAGMS
@@ -100,7 +109,8 @@ an unverified filename.
 ~~~
 
 Tests cover T01–T24 and T26–T30 across database, service and HTTP. T25 uses
-the requirement review and browser evidence. Automated tests use disposable
+the requirement review and browser evidence. The v1.0.3 suite runs 48 tests,
+including the original 45 and three new fixture and customer checks. Automated tests use disposable
 databases. PAGMS_TEST_FIXTURE points core tests to an approved local fixture.
 The evidence command accepts --private-fixture and prints only its aggregates.
 
@@ -132,7 +142,7 @@ the full total and the existing per-record amount rules.
 
 ## 中文说明
 
-PAGMS 是一个在 Windows 本地运行的画廊管理系统，使用 Flask 和 SQLite 管理艺术品、艺术家、类别、客户、收购与成交。当前版本为 1.0.2。 [发布说明](RELEASE_NOTES.md) · [需求评价](docs/EVALUATION.md)
+PAGMS 是一个在 Windows 本地运行的画廊管理系统，使用 Flask 和 SQLite 管理艺术品、艺术家、类别、客户、收购与成交。当前版本为 1.0.3。 [Windows 正式包](https://github.com/ngwddd/PAGMS/releases/download/v1.0.3/PAGMS_v1.0.3_Windows.zip) · [发布说明](RELEASE_NOTES.md) · [需求评价](docs/EVALUATION.md)
 
 ### 安装和启动
 
@@ -149,6 +159,8 @@ PAGMS 是一个在 Windows 本地运行的画廊管理系统，使用 Flask 和 
 - **Artists** 和 **Customers** 用于管理艺术家与客户。客户可仅凭邮箱登记，随后查看购买历史。
 - **Transactions** 用于登记收购和销售。未成交批次可调整标价或确认删除，已成交记录及对应的收购批次为只读。
 - **Reports** 提供销售、库存及毛利报表。日期筛选包含起止两天，CSV 按当前筛选导出，金额单位为澳元。
+
+本版演示数据覆盖澳大利亚、新西兰、英国和加拿大，保留仅邮箱的客户及其他选填空值。可在 Customers 同时输入姓名 `lane`、邮箱 `visitor02` 和国家 `Australia`，应返回一条；把国家换成 `Canada` 应返回空。已有数据的用户可以另建演示库体验新版样本。
 
 ### 备份、恢复和测试
 

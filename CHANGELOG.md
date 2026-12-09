@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 — Final Teaching Release
+
+- Expanded the existing synthetic customer sample with domestic and international contact data, optional blanks and an email-only customer.
+- Added fixture, customer search and postal validation coverage to Windows acceptance.
+
 ## 1.0.2 — Final Stabilisation
 
 - Reject stored field values that differ from application normalization during
@@ -44,6 +49,11 @@
 ---
 
 ## 中文版本记录
+
+### 1.0.3
+
+- 补充虚构客户的国内及国际联系方式，保留仅邮箱和选填空值样本。
+- 为预置数据、客户搜索和邮编校验增加 Windows 验收覆盖。
 
 ### 1.0.2
 

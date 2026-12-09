@@ -64,6 +64,81 @@ class TestRoundTwo(unittest.TestCase):
         self.assertIn(b'value="12" selected', sale.data)
         self.assertNotIn(b"Impression, Sunrise", sale.data)
 
+    def test_demo_customer_fixture_covers_contact_fields_and_email_only_registration(self):
+        customers = {row["CustomerID"]: row for row in run(self.path, "Q03")}
+        self.assertEqual(len(customers), 13)
+        self.assertEqual({row["Country"] for row in customers.values()},
+                         {"Australia", "New Zealand", "United Kingdom", "Canada", None})
+        self.assertEqual(
+            (customers[2]["City"], customers[2]["PostCode"], customers[2]["PhoneNumber"]),
+            ("Darwin", "0800", "+61 491 570 156"),
+        )
+        self.assertEqual(customers[1]["PhoneNumber"], "0491 570 006")
+        self.assertEqual((customers[3]["Country"], customers[3]["PostCode"]), ("New Zealand", "1010"))
+        self.assertEqual(customers[4]["PostCode"], "SW1A 1AA")
+        self.assertEqual((customers[13]["City"], customers[13]["PostCode"]), ("Montréal", "H2Y 1C6"))
+        self.assertIsNone(customers[12]["City"])
+        self.assertIsNone(customers[12]["PhoneNumber"])
+        self.assertEqual({k: v for k, v in customers[5].items() if v is not None},
+                         {"CustomerID": 5, "Email": "visitor05@example.test", "Customer": "visitor05@example.test"})
+        self.assertIn(5, {row["CustomerID"] for row in run(self.path, "Q10")})
+        verify_database(self.path)
+
+    def test_demo_customer_search_by_name_email_country_and_combination(self):
+        cases = (
+            ({"name": " aVERY VALE "}, {1}),
+            ({"email": "VISITOR05@EXAMPLE.TEST"}, {5}),
+            ({"country": " Australia "}, {1, 2, 6, 9, 12}),
+            ({"country": "new zealand"}, {3, 7, 10}),
+            ({"country": "United Kingdom"}, {4, 11}),
+            ({"country": "Canada"}, {8, 13}),
+            ({"country": "Japan"}, set()),
+            ({"name": "lane", "email": "visitor02", "country": "australia"}, {2}),
+            ({"name": "lane", "email": "visitor02", "country": "canada"}, set()),
+        )
+        for filters, expected in cases:
+            with self.subTest(filters=filters):
+                self.assertEqual({row["CustomerID"] for row in run(self.path, "Q03", **filters)}, expected)
+                response = self.client.get("/customers", query_string=filters)
+                self.assertEqual(response.status_code, 200)
+                ids = {int(key) for key in re.findall(rb'href="/records/customers/(\d+)"', response.data)}
+                self.assertEqual(ids, expected)
+                if not expected:
+                    self.assertIn(b"No records match these filters.", response.data)
+
+    def test_customer_form_validates_domestic_and_international_postcodes(self):
+        url = "/records/customers/new"
+        valid = (
+            ("AU", "Australia", "0800", "Darwin"),
+            ("NZ", "New Zealand", "1010", "Auckland"),
+            ("UK", "United Kingdom", "SW1A 1AA", "London"),
+            ("Canada", "Canada", "H2Y 1C6", "Montréal"),
+        )
+        for index, (country, canonical, postcode, city) in enumerate(valid):
+            with self.subTest(country=country):
+                response = self.post(url, {
+                    "Email": f"postcode{index}@example.test", "Country": country,
+                    "City": city, "Street": "27 Demo Lane", "PostCode": postcode,
+                })
+                self.assertEqual(response.status_code, 303)
+                customer = self.records.get("Customer", int(response.location.rsplit("/", 1)[-1]))
+                self.assertEqual(
+                    (customer["Country"], customer["PostCode"], customer["City"], customer["Street"]),
+                    (canonical, postcode, city, "27 Demo Lane"),
+                )
+        for country, postcode in (("AU", "080"), ("Australia", "AB10"), ("NZ", "10100"), ("New Zealand", "10 10")):
+            with self.subTest(country=country, postcode=postcode):
+                response = self.post(url, {
+                    "Email": "invalid-postcode@example.test", "Country": country, "PostCode": postcode,
+                })
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(b"four digits", response.data)
+        self.assertEqual(run(self.path, "Q03", email="invalid-postcode"), [])
+        optional = self.post(url, {"Email": "optional-postcode@example.test", "Country": "NZ"})
+        self.assertEqual(optional.status_code, 303)
+        customer = self.records.get("Customer", int(optional.location.rsplit("/", 1)[-1]))
+        self.assertIsNone(customer["PostCode"])
+
     def test_T17_http_protects_history(self):
         baseline = (run(self.path, "Q05"), run(self.path, "Q06"), run(self.path, "Q12", id=1))
         token = self.token("/records/customers/new")

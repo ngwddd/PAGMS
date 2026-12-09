@@ -1,10 +1,12 @@
 # PAGMS Part B evaluation
 
-Version 1.0.2 uses the six-entity Part A design. The Windows application
+Version 1.0.3 uses the six-entity Part A design. The Windows application
 provides a local dashboard, artwork, artist and customer directories, acquisition
 and sale forms, and filtered reports with CSV. The acceptance evidence was
 collected on a freshly extracted copy with synthetic contacts. The original
 teaching fixture was used locally for the matching SQL and service regression.
+The expanded synthetic fixture exercises four countries, an email-only customer,
+optional blanks, and matching and non-matching combined customer filters.
 
 ## Requirement evidence
 
@@ -57,7 +59,7 @@ backup schedule and restoration drill.
 
 ## 中文评价
 
-PAGMS 1.0.2 沿用 Part A 的六实体设计。Windows 验收在干净副本上使用脱敏数据完成，教师样表仅用于本地 SQL 和业务服务回归。
+PAGMS 1.0.3 沿用 Part A 的六实体设计。Windows 验收在干净副本上使用脱敏数据完成，教师样表仅用于本地 SQL 和业务服务回归。新版样本覆盖四个国家、仅邮箱客户、选填空值及有结果和无结果的组合搜索。
 
 | 需求 | 实现及证据 |
 | --- | --- |
