@@ -48,7 +48,7 @@ def main():
             if input("Type RESET DEMO to create or replace the disposable demo: ") == "RESET DEMO":
                 from tempfile import TemporaryDirectory
                 if SANDBOX.exists():
-                    if SANDBOX.is_symlink() or SANDBOX.resolve() != SANDBOX:
+                    if SANDBOX.is_symlink() or SANDBOX.resolve() != SANDBOX.parent.resolve() / SANDBOX.name:
                         raise DataError("The demo target is not a regular local demo database.")
                     with TemporaryDirectory(prefix="pagms-demo-") as directory:
                         source = Path(directory) / "demo.sqlite3"
