@@ -3,11 +3,16 @@
 PAGMS records artworks, artists, categories, customers, acquisitions and sales
 in a local Flask and SQLite application based on the frozen six-entity design.
 
-Version 1.0.3. Download the [Windows release package](https://github.com/ngwddd/PAGMS/releases/download/v1.0.3/PAGMS_v1.0.3_Windows.zip) or see the [release notes](RELEASE_NOTES.md) and
+Version 1.0.4. See the [GitHub releases](https://github.com/ngwddd/PAGMS/releases), [quick start](QUICK_START.md), [release notes](RELEASE_NOTES.md) and
 [requirement evaluation](docs/EVALUATION.md).
 [Read the Chinese guide](#中文说明).
 
 ## Start on Windows
+
+For an available Portable Windows x64 build, extract the whole folder to a
+writable location and run `Start_PAGMS.bat`. Choose a fictional demo or an
+empty database on first launch. The portable build uses its embedded Python.
+For the source edition, follow the installation steps below.
 
 1. Install Python 3.13 with the Windows Python launcher or add it to PATH.
 2. Run Setup_PAGMS.bat. Choose **D** for the synthetic teaching demo or **E**
@@ -91,6 +96,13 @@ Both commands accept --db. Store backups in a private location. If SQLite
 cannot read the previous database, restore retains its original bytes under
 an unverified filename.
 
+Use **Local status & backups** at the bottom of the page for an online
+snapshot and the active database path. After stopping the app, run
+`Maintain_PAGMS.bat` to choose, check and confirm a managed restore. It can
+also reset its separate, explicitly marked disposable demo after making a
+backup. The working database and custom database paths are excluded from
+demo reset.
+
 | Message | Action |
 | --- | --- |
 | Python or dependencies missing | Run Setup_PAGMS.bat. |
@@ -142,7 +154,7 @@ the full total and the existing per-record amount rules.
 
 ## 中文说明
 
-PAGMS 是一个在 Windows 本地运行的画廊管理系统，使用 Flask 和 SQLite 管理艺术品、艺术家、类别、客户、收购与成交。当前版本为 1.0.3。 [Windows 正式包](https://github.com/ngwddd/PAGMS/releases/download/v1.0.3/PAGMS_v1.0.3_Windows.zip) · [发布说明](RELEASE_NOTES.md) · [需求评价](docs/EVALUATION.md)
+PAGMS 是一个在 Windows 本地运行的画廊管理系统，使用 Flask 和 SQLite 管理艺术品、艺术家、类别、客户、收购与成交。本分支版本为 1.0.4。 [GitHub 发布页](https://github.com/ngwddd/PAGMS/releases) · [快速指南](QUICK_START.md) · [发布说明](RELEASE_NOTES.md) · [需求评价](docs/EVALUATION.md)
 
 ### 安装和启动
 

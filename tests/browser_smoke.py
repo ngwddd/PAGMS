@@ -128,6 +128,9 @@ def run_browser(origin, output):
         page.get_by_role("button", name="Apply filters").click()
         expect(page.locator("tbody tr")).to_have_count(1)
         expect(page.get_by_role("cell", name="Robin Lane", exact=True)).to_be_visible()
+        page.get_by_role("link", name="View #2", exact=True).click()
+        page.get_by_role("link", name="Back to Customers").click()
+        expect(page.get_by_label("Country", exact=True)).to_have_value("Australia")
         page.get_by_label("Country", exact=True).fill("Canada")
         page.get_by_role("button", name="Apply filters").click()
         expect(page.get_by_text("No records match these filters.")).to_be_visible()
@@ -177,12 +180,18 @@ def run_browser(origin, output):
         with page.expect_download() as download:
             page.get_by_role("link", name="Download CSV").click()
         exported = download.value
-        assert exported.suggested_filename == "gross-profit.csv"
+        assert exported.suggested_filename == "gross-profit-2020-08-25-to-2020-10-14.csv"
         file = exported.path()
         rows = list(csv.DictReader(io.StringIO(file.read_text(encoding="utf-8-sig"))))
         assert [row["Sale date"] for row in rows] == ["2020-08-25", "2020-10-14"]
         assert rows[1]["Sale price (AUD)"] == "3145000.00"
         page.screenshot(path=output / "filtered-report.png")
+        tabs = page.get_by_role("navigation", name="Report types")
+        tabs.get_by_role("link", name="Inventory valuation").click()
+        expect(page.get_by_text("Sale dates do not filter this report.", exact=False)).to_be_visible()
+        tabs.get_by_role("link", name="Gross profit").click()
+        expect(page.get_by_label("Sale date from")).to_have_value("2020-08-25")
+        expect(page.get_by_label("Sale date to")).to_have_value("2020-10-14")
         page.get_by_label("Sale date from").fill("2022-01-01")
         assert page.get_by_label("Sale date to").evaluate("(input) => input.validationMessage").startswith("The end date")
 
@@ -212,6 +221,12 @@ def run_browser(origin, output):
         expect(page.get_by_role("link", name="Skip to content")).to_be_focused()
         page.keyboard.press("Enter")
         expect(page.locator("main")).to_be_focused()
+        page.get_by_role("link", name="Local status & backups").focus()
+        page.keyboard.press("Enter")
+        header(page, "Local status")
+        page.get_by_role("button", name="Create verified backup").focus()
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("status")).to_contain_text("Verified backup saved")
         assert not attempted_external, attempted_external
         assert not errors, errors
         assert not broken, broken
@@ -220,7 +235,7 @@ def run_browser(origin, output):
             "viewports": [1366, 390], "external_requests": 0, "javascript_errors": 0,
             "unexpected_http_5xx": 0, "persisted_customer": buyer, "acquisition": batch, "sale": sale,
             "csv_rows": len(rows), "stale_confirmation_status": stale.value.status,
-            "offline_mode": "browser intercept blocks any non-loopback request",
+            "managed_backup": True, "offline_mode": "browser intercept blocks any non-loopback request",
         }))
         browser.close()
 

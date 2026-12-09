@@ -52,7 +52,7 @@
 {% block body %}
 <header class="page-heading">
   <div>
-    {% if mode in ('detail','form','delete') %}<a class="back" href="{{ url_for(module) }}">← Back to {{ module|capitalize }}</a>{% endif %}
+    {% if mode in ('detail','form','delete') %}<a class="back" href="{{ back_url }}">← Back to {{ module|capitalize }}</a>{% endif %}
     <h1>{{ title }}</h1>
     {% if mode == 'dashboard' %}<p>Gallery holdings and completed sales across all dates.</p>{% endif %}
     {% if mode == 'reports' %}<p>Financial and inventory figures in Australian dollars.</p>{% endif %}
@@ -67,7 +67,7 @@
     <div class="actions">{{ link('Record sale', url_for('form', slug='sales')) }}{{ link('Record acquisition', url_for('form', slug='acquisitions'), 'primary') }}</div>
   {% elif mode == 'detail' and not locked %}
     <div class="actions">
-      {% if entity == 'Artwork' %}{{ link('Acquire artwork', url_for('form', slug='acquisitions', art_id=key)) }}{% endif %}
+      {% if entity == 'Artwork' and not in_stock %}{{ link('Acquire artwork', url_for('form', slug='acquisitions', art_id=key)) }}{% endif %}
       {% if entity == 'Acquisition' %}{{ link('Record sale', url_for('form', slug='sales', acquisition_id=key)) }}{% endif %}
       {{ link('Edit', url_for('form', slug=slug, key=key), 'primary') }}
       {{ link('Delete', url_for('delete', slug=slug, key=key), 'danger-outline') }}
@@ -87,7 +87,8 @@
   </div>
 {% elif mode == 'directory' %}
   {% if filters %}{{ search_bar() }}{% endif %}
-  {{ table(columns, rows, 'No records match these filters.', slug, pk) }}
+  {% set empty_text = 'No records match these filters.' if request.args.values()|select|list else 'No records yet.' %}
+  {{ table(columns, rows, empty_text, slug, pk) }}
 {% elif mode == 'available' %}
   {{ search_bar() }}
   {{ open_table(rows) }}
@@ -96,7 +97,7 @@
   <section class="panel lower" id="completed"><h2>Completed sales</h2>{{ table(('SaleDate','Title','AcquisitionID','SalePrice','GrossProfit'), sold, 'No completed sales yet.', 'sales', 'SaleID') }}</section>
 {% elif mode == 'reports' %}
   <nav class="tabs" aria-label="Report types">
-    {% for slug, report in reports.items() %}<a href="{{ url_for('reports', slug=slug) }}"{% if active == slug %} aria-current="page"{% endif %}>{{ report[0] }}</a>{% endfor %}
+    {% for slug, report in reports.items() %}<a href="{{ url_for('reports', slug=slug, **(report_dates if slug != 'inventory' else {})) }}"{% if active == slug %} aria-current="page"{% endif %}>{{ report[0] }}</a>{% endfor %}
   </nav>
   <section class="panel">
     <div class="section-head"><h2>{{ report_title }}</h2>{{ link('Download CSV', export) }}</div>
@@ -107,10 +108,13 @@
       <button type="submit">Apply dates</button>
       <a class="button secondary" href="{{ url_for('reports', slug=active) }}">Clear dates</a>
     </form>
-    {% endif %}
+    <p class="hint">Enter a start or end date, or both. Dates include both ends of the range.</p>
+    {% else %}<p class="hint">Inventory shows current stock. Sale dates do not filter this report.</p>{% endif %}
+    <p class="hint">CSV includes the rows and date range shown here.</p>
     {{ table(columns, rows, 'No sales in this period.') }}
   </section>
 {% elif mode == 'detail' %}
+  {% if in_stock %}<p class="notice">This artwork is in stock and already has an open acquisition.</p>{% endif %}
   {% if locked %}<p class="notice">Completed transaction. This record is read-only.</p>{% endif %}
   <dl class="details">
   {% for field in row %}
@@ -132,18 +136,19 @@
   <form class="editor" method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     {% if record_token %}<input type="hidden" name="_record_version" value="{{ record_token }}">{% endif %}
-    {% if error %}<p class="notice error" role="alert" tabindex="-1">{{ error }}</p>{% endif %}
+    {% if error %}<p id="field-feedback" class="notice error" role="alert" tabindex="-1">{{ error }}</p>{% endif %}
+    {% if reload_url %}{{ link('Reopen record', reload_url) }}{% endif %}
     <div class="form-grid">
     {% for field in fields %}
       <div class="field">
         <label for="{{ field }}">{{ label(field) }}{% if field in currency %} (AUD){% endif %}{% if field in required %} <span aria-label="required">*</span>{% endif %}</label>
         {% if field in options %}
-          <select id="{{ field }}" name="{{ field }}"{% if field in required %} required{% endif %}>
+          <select id="{{ field }}" name="{{ field }}"{% if field == error_field %} aria-invalid="true" aria-describedby="field-feedback"{% endif %}{% if field in required %} required{% endif %}>
             <option value="">{{ 'Choose a record' if options[field] else 'No eligible records yet' }}</option>
             {% for id,name in options[field] %}<option value="{{ id }}"{% if values.get(field,'')|string == id|string %} selected{% endif %}>{{ name }}</option>{% endfor %}
           </select>
         {% else %}
-          <input id="{{ field }}" name="{{ field }}" value="{{ values.get(field,'') }}"
+          <input id="{{ field }}" name="{{ field }}" value="{{ values.get(field,'') }}"{% if field == error_field %} aria-invalid="true" aria-describedby="field-feedback"{% endif %}
             type="{{ types.get(field, 'text') }}"{% if field in currency %} inputmode="decimal"{% elif field == 'Email' %} inputmode="email" autocomplete="email"{% endif %}
             {% if field in limits %} maxlength="{{ limits[field] }}"{% endif %}
             {% if types.get(field) == 'date' %} max="{{ today }}"{% endif %}{% if field in required %} required{% endif %}>
@@ -167,6 +172,24 @@
   </form>
 {% elif mode == 'error' %}
   <p class="notice error" role="alert">{{ message }}</p>
+  {% if reload_url %}{{ link('Reopen record', reload_url) }}{% endif %}
   {{ link('Go to dashboard', url_for('dashboard')) }}
+{% elif mode == 'status' %}
+  <dl class="details">
+    <div><dt>Version</dt><dd>{{ version }}</dd></div>
+    <div><dt>Build</dt><dd>{{ commit }}</dd></div>
+    <div><dt>Runtime</dt><dd>{{ runtime }}</dd></div>
+    <div><dt>Service</dt><dd>Healthy · {{ request.host }}</dd></div>
+    <div><dt>Database</dt><dd>{{ database_kind }} · {{ database }}</dd></div>
+    <div><dt>Backup folder</dt><dd>{{ backup_folder }}</dd></div>
+  </dl>
+  <form class="editor lower" action="{{ url_for('make_backup') }}" method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button type="submit">Create verified backup</button>
+  </form>
+  <section class="panel lower"><h2>Restore or reset a disposable demo</h2>
+    <p>Stop PAGMS and run <code>Maintain_PAGMS.bat</code>. If you launched PAGMS with a custom <code>--db</code>, supply that same path for restore. The launcher lists snapshots, checks the selected backup and asks you to confirm before replacing the database.</p>
+    <p>Startup checks and errors appear in the local launcher window. Press Ctrl+C there to stop the service.</p>
+  </section>
 {% endif %}
 {% endblock %}

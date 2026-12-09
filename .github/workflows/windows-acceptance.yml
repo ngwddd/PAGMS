@@ -13,7 +13,7 @@ permissions:
 jobs:
   acceptance:
     runs-on: windows-2025
-    timeout-minutes: 8
+    timeout-minutes: 15
     defaults:
       run:
         shell: pwsh
@@ -82,5 +82,26 @@ jobs:
         with:
           name: pagms-windows-acceptance
           path: ${{ runner.temp }}/pagms-evidence
+          if-no-files-found: error
+          retention-days: 30
+      - name: Build and test extracted v1.0.4 delivery archives
+        run: |
+          $packages = Join-Path $env:RUNNER_TEMP pagms-packages
+          $evidence = Join-Path $env:RUNNER_TEMP pagms-archive-evidence
+          python -m scripts.build_windows --output $packages
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/windows_archives.py --packages $packages --output $evidence
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pagms-archive-evidence
+          path: ${{ runner.temp }}/pagms-archive-evidence
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pagms-windows-packages
+          path: ${{ runner.temp }}/pagms-packages
           if-no-files-found: error
           retention-days: 30

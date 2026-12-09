@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.4 — Ultimate Final development
+
+- Added the portable Windows build, launcher checks and first-run database choice.
+- Preserved directory and report filters, improved form feedback and added dated CSV filenames in the UI.
+- Added local status, online backup and a stopped-state maintenance launcher.
+- See [acceptance status](ACCEPTANCE_REPORT.md) for the 40 individual checks.
+
 ## 1.0.3 — Final Teaching Release
 
 - Expanded the existing synthetic customer sample with domestic and international contact data, optional blanks and an email-only customer.
@@ -49,6 +56,11 @@
 ---
 
 ## 中文版本记录
+
+### 1.0.4
+
+- 增加便携构建、首次启动选库、筛选保留、表单反馈和本地备份维护入口。
+- 40 项任务的实际状态见验收报告。
 
 ### 1.0.3
 

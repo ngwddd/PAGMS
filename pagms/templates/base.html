@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} | PAGMS</title>
+  <link rel="icon" href="{{ url_for('static', filename='pagms.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
@@ -11,7 +12,7 @@
   <a href="#main" class="skip">Skip to content</a>
   <header class="site-head">
     <div class="head-inner">
-      <a class="wordmark" href="{{ url_for('dashboard') }}"><span class="monogram" aria-hidden="true">P</span>Perth Art Gallery</a>
+      <a class="wordmark" href="{{ url_for('dashboard') }}"><img class="monogram" src="{{ url_for('static', filename='pagms.svg') }}" alt="">Perth Art Gallery</a>
       <nav aria-label="Main navigation">
       {% for route, name in [('dashboard','Dashboard'), ('artworks','Artworks'), ('artists','Artists'), ('customers','Customers'), ('transactions','Transactions'), ('reports','Reports')] %}
         <a href="{{ url_for(route) }}"{% if module == route %} aria-current="page"{% endif %}>{{ name }}</a>
@@ -25,5 +26,6 @@
     {% endfor %}
     {% block body %}{% endblock %}
   </main>
+  <footer class="wrap page-footer"><a href="{{ url_for('local_status') }}">Local status &amp; backups</a></footer>
 </body>
 </html>

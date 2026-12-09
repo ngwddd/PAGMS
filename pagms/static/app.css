@@ -67,6 +67,10 @@ dt { font-weight: 650; color: var(--muted); font-size: .85rem; margin-bottom: 4p
 dd { margin: 0; overflow-wrap: anywhere; }
 .empty, .notice { padding: 10px 13px; }
 .empty { color: var(--muted); }
+.wordmark img.monogram { width: 30px; height: 30px; padding: 0; border: 0; }
+.page-footer { padding-top: 0; }
+.hint { color: var(--muted); font-size: .88rem; }
+[aria-invalid="true"] { border-color: var(--danger); }
 .notice.success { border-color: #9ec5b7; background: #e8f5ee; color: #184d40; }
 .notice.error { border-color: #e4afb7; background: #fff1f2; color: #772131; }
 .tabs { margin-bottom: 16px; gap: 7px; }

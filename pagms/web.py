@@ -2,6 +2,7 @@ import logging
 import secrets
 import sqlite3
 from datetime import datetime
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from flask import (
@@ -11,6 +12,8 @@ from itsdangerous import BadSignature, Signer
 from werkzeug.exceptions import HTTPException, SecurityError
 
 from .db import DEFAULT_DB, Conflict, DataError, Invalid, NotFound, connect
+from .build_info import VERSION, build_commit
+from .maintenance import backup_database
 from .presentation import CURRENCY, REPORTS, amount, cell, label, report_csv
 from .queries import run, run_on
 from .records import KEYS, STALE_RECORD, Records
@@ -43,7 +46,7 @@ SEARCH_ART = (("title", "Title"), ("artist", "Artist"), ("type", "Category"))
 HISTORY_ART = ("AcquisitionID", "AcquisitionDate", "AcquisitionCost", "AskingPrice", "SaleDate", "SalePrice", "Customer")
 
 
-def create_app(db_path=DEFAULT_DB, *, secret=None):
+def create_app(db_path=DEFAULT_DB, *, secret=None, instance_token=None, runtime="Source installation"):
     app = Flask(__name__)
     app.config.update(
         SECRET_KEY=secret or secrets.token_hex(32),
@@ -53,11 +56,19 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
     )
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     records = Records(db_path)
+    db_path = Path(db_path).resolve()
     record_signer = Signer(secrets.token_bytes(32), salt="pagms-record-form")
+    commit = build_commit()
     app.jinja_env.globals.update(label=label, cell=cell, currency=CURRENCY, aud=amount,
                                 entities=ENTITIES, csrf_token=csrf_token)
 
     def page(title, module, **context):
+        if module in ("artworks", "artists", "customers", "transactions"):
+            if context.get("mode") in ("directory", "available", "transactions"):
+                args = {key: value for key, value in request.args.items() if value}
+                session[f"return_{module}"] = [request.endpoint, args]
+            endpoint, args = session.get(f"return_{module}", [module, {}])
+            context["back_url"] = url_for(endpoint, **args)
         return render_template("workspace.html", title=title, module=module, **context)
 
     def q(query, **values):
@@ -115,7 +126,34 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
     def health():
         with connect(db_path, readonly=True) as db:
             db.execute("SELECT 1 FROM Artwork LIMIT 1").fetchone()
-        return {"status": "ok", "service": "PAGMS"}
+        response = app.json.response(status="ok", service="PAGMS")
+        token = request.headers.get("X-PAGMS-Instance", "")
+        if instance_token and secrets.compare_digest(token.encode(), instance_token.encode()):
+            response.headers["X-PAGMS-Instance"] = instance_token
+        return response
+
+    @app.get("/status")
+    def local_status():
+        health()
+        with connect(db_path, readonly=True) as db:
+            demo = db.execute("PRAGMA application_id").fetchone()[0] == 0x50414744
+        return page("Local status", "", mode="status", version=VERSION, commit=commit, runtime=runtime,
+                    database=str(db_path), database_kind="Marked demo" if demo else "Local database",
+                    backup_folder=str(db_path.parent / "backups"))
+
+    @app.post("/backups")
+    def make_backup():
+        form_values(())
+        folder = db_path.parent / "backups"
+        if folder.resolve() != folder:
+            raise Invalid("Choose a database location with a regular local backups folder.")
+        try:
+            filename = datetime.now().strftime("pagms-%Y%m%d-%H%M%S-%f.sqlite3")
+            snapshot = backup_database(db_path, folder / filename)
+        except OSError:
+            raise DataError("Backup could not be saved. Check write access to the displayed backup folder.") from None
+        flash(f"Verified backup saved at {snapshot}", "success")
+        return redirect(url_for("local_status"), code=303)
 
     @app.get("/")
     def dashboard():
@@ -194,17 +232,26 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
         if slug not in REPORTS:
             raise NotFound("This report does not exist.")
         title, query, columns = REPORTS[slug]
-        args = query_args(*(() if query == "Q06" else ("start", "end")), "format")
+        args = query_args(*(() if query == "Q06" else ("start", "end")), "format", "named")
         output_format = args.pop("format", "")
+        named = args.pop("named", "")
         if output_format not in ("", "csv"):
             raise Invalid("Use CSV or open the report page.")
         rows = q(query, **args)
         if output_format == "csv":
+            suffix = ""
+            if named == "1" and any(args.values()):
+                start, end = ((args.get(field, "").strip() or "any") for field in ("start", "end"))
+                suffix = f"-{start}-to-{end}"
             return Response(report_csv(columns, rows), content_type="text/csv; charset=utf-8",
-                            headers={"Content-Disposition": f'attachment; filename="{slug}.csv"'})
+                            headers={"Content-Disposition": f'attachment; filename="{slug}{suffix}.csv"'})
+        if query != "Q06":
+            session["report_dates"] = {key: value for key, value in args.items() if value}
+        dates = session.get("report_dates", {})
         return page("Reports", "reports", mode="reports", reports=REPORTS, active=slug,
                     report_title=title, inventory=query == "Q06", columns=columns, rows=rows,
-                    export=url_for("reports", slug=slug, format="csv", **args), filters_active=args)
+                    export=url_for("reports", slug=slug, format="csv", named=1, **args),
+                    filters_active=args, report_dates=dates)
 
     @app.get("/records/<slug>/<int:key>")
     def detail(slug, key):
@@ -224,7 +271,8 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
             entity == "Acquisition" and not any(batch["AcquisitionID"] == key for batch in q("Q04"))
         )
         return page(f"{name} #{key}", module, mode="detail", entity=entity, slug=slug, key=key,
-                    row=row, history=history, columns=columns, locked=locked)
+                    row=row, history=history, columns=columns, locked=locked,
+                    in_stock=entity == "Artwork" and any(batch["SaleID"] is None for batch in history))
 
     def choices(fields):
         options = {}
@@ -234,7 +282,9 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
             with connect(db_path, readonly=True) as db:
                 options["TypeID"] = db.execute("SELECT TypeID, TypeName FROM ArtType ORDER BY fold(TypeName)").fetchall()
         if "ArtID" in fields:
-            options["ArtID"] = [(r["ArtID"], f'{r["Title"]} · #{r["ArtID"]}') for r in q("Q01")]
+            open_ids = {r["ArtID"] for r in q("Q04")}
+            options["ArtID"] = [(r["ArtID"], f'{r["Title"]} · #{r["ArtID"]}')
+                                for r in q("Q01") if r["ArtID"] not in open_ids]
         if "AcquisitionID" in fields:
             options["AcquisitionID"] = [
                 (r["AcquisitionID"], f'{r["Title"]} · batch #{r["AcquisitionID"]}') for r in q("Q04")
@@ -280,10 +330,21 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
             else:
                 flash(f"{name} saved.", "success")
                 return redirect(url_for("detail", slug=slug, key=key), code=303)
+        error_field = next((field for field in fields if error and field in error), None)
+        if error and entity == "Customer" and "email" in error.casefold():
+            error_field = "Email"
+        if error:
+            missing_parent = {"Artist": "ArtistID", "ArtType": "TypeID", "Artwork": "ArtID",
+                              "Acquisition": "AcquisitionID", "Customer": "CustomerID"}
+            for parent, field in missing_parent.items():
+                if error == f"{parent} record does not exist." and field in fields:
+                    error_field = field
+                    break
         return page(
             f"{'Edit' if editing else 'New'} {name.lower()}", module, mode="form", fields=fields,
             options=choices(fields), values=values, error=error, required=REQUIRED[entity],
-            record_token=record_token,
+            record_token=record_token, error_field=error_field,
+            reload_url=url_for("form", slug=slug, key=key) if editing and error == STALE_RECORD else None,
             types=COLUMN_TYPES, limits=TEXT_LIMITS, today=datetime.now(PERTH).date().isoformat(),
             cancel=url_for("detail", slug=slug, key=key) if editing else url_for(module),
         ), status
@@ -320,7 +381,11 @@ def create_app(db_path=DEFAULT_DB, *, secret=None):
             message = str(error)
         if status >= 500 and status != 503:
             message = "PAGMS could not finish the request. Please try again."
-        return page(f"Request could not be completed ({status})", "", mode="error", message=message), status
+        reload_url = None
+        if message == STALE_RECORD and request.view_args and request.view_args.get("key"):
+            reload_url = url_for("detail", **request.view_args)
+        return page(f"Request could not be completed ({status})", "", mode="error",
+                    message=message, reload_url=reload_url), status
 
     return app
 

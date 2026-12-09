@@ -38,9 +38,8 @@ choice /c EDS /m "Choose Empty database, Demo database, or Skip initialization"
 if errorlevel 3 exit /b 0
 if errorlevel 2 goto demo
 :empty
-".venv\Scripts\python.exe" -m scripts.create_database
+".venv\Scripts\python.exe" -m scripts.initialise empty
 exit /b %errorlevel%
 :demo
-".venv\Scripts\python.exe" -m scripts.create_database || exit /b 1
-".venv\Scripts\python.exe" -m scripts.seed_database
+".venv\Scripts\python.exe" -m scripts.initialise demo
 exit /b %errorlevel%
