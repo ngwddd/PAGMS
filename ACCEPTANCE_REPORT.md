@@ -9,6 +9,20 @@ not measure an operating system with Python uninstalled and networking
 disabled. GitHub retains the [v1.0.3 formal release](https://github.com/ngwddd/PAGMS/releases/tag/v1.0.3)
 while that condition is open.
 
+## Verified build
+
+Windows CI passed on `23ffb3b9985cd1325f621fb0bfec0c62d77b46d7`. The original
+48 tests and five new delivery tests passed (53/53). Both downloaded archives
+passed their CRC and SHA-256 checks, and the 61 shared source files matched
+byte for byte. Both extracted packages launched, completed Edge interaction,
+recognised a duplicate launch, stopped cleanly, and recovered from an
+interrupted SQLite write. The extracted startup times on the CI host were
+1.794 s (portable) and 0.754 s (source after installation).
+
+[Windows run and artifacts](https://github.com/ngwddd/PAGMS/actions/runs/48377809465) ·
+[Portable and source packages](https://github.com/ngwddd/PAGMS/actions/runs/48377809465/artifacts/16322623043) ·
+[Extracted package evidence](https://github.com/ngwddd/PAGMS/actions/runs/48377809465/artifacts/16323167875)
+
 ## Work and evidence by task
 
 | ID | Implementation and acceptance evidence | Status |
@@ -18,14 +32,14 @@ while that condition is open.
 | P0-03 | Start_PAGMS runs either bundled or source Python and initialises on launch. The portable archive harness exercises one entry point. | Implemented |
 | P0-04 | Demo and Empty are explicit choices. Initialisation installs a verified file atomically on a writable NTFS drive. Tests cover failure and overwrite refusal. | Implemented |
 | P0-05 | Launcher logs runtime, database, local listener and health phases. | Implemented |
-| P0-06 | Launcher reports dependency failures, corrupt or missing DB, and port errors. No-argument batch failures pause. Persistent diagnostic-file support remains open. | Partial |
+| P0-06 | Launcher reports dependency failures, corrupt or missing DB, read-only DB, and busy ports. No-argument batch failures pause. Persistent diagnostic-file support remains open. | Partial |
 | P0-07 | Existing loopback listener and conflict reporting retained, with service identity checked before browsing. | Implemented |
 | P0-08 | Extracted-package test sends a console break to PAGMS, checks the stop message, verifies port release and reads the saved sale afterwards. | Implemented |
 | P0-09 | Duplicate launch checks a private instance token and opens the same service. Sequential duplicate start exercised for both editions. Simultaneous launch pressure remains open. | Partial |
 | P0-10 | Launcher checks the database with SQLite recovery enabled. The package harness abruptly exits during an isolated write and checks that the row survived. | Implemented |
 | P0-11 | CI builds and tests the portable and source archives from the same commit. The fully disconnected host test remains open. | Partial |
 | P0-12 | Data schema and sample are byte-identical to v1.0.3 in Git. A separate v1.0.3-generated database was opened, modified, backed up and restored in the v1.0.4 workspace. | Implemented |
-| P0-13 | Archive harness exercises a local path with spaces, non-ASCII text and an ampersand. School execution policy and an independently provisioned standard-user host remain open. | Partial |
+| P0-13 | Archive harness exercises a local path with spaces, non-ASCII text and an ampersand. The local process token is non-elevated. A read-only disposable database was rejected and its bytes preserved. School execution policy remains open. | Partial |
 | P0-14 | Build from Git commit, explicit runtime and wheel provenance, SHA-256 and CRC. Real GitHub release asset verification is pending publication. | Partial |
 | P1-01 | Dashboard preserves priority metrics and uses the established responsive card grid; empty DB and sample metrics are covered by existing tests. | Verified baseline |
 | P1-02 | Existing module links and active states covered at 1366 and 390 pixels. Detail back links now retain the latest directory filters in the browser session. | Implemented |
@@ -69,6 +83,30 @@ constraints (T01, T09), sample data (T02–T06 and customer fixture tests),
 validation (T07–T17 and delivery checks), all SQL categories (Q01–Q12 and the
 oracle), CRUD (Q13–Q15 and Edge), and additional features (reports, CSV and
 backup flows). Teacher marks are outside the GitHub delivery.
+
+| Marking Key item | Regression evidence |
+| --- | --- |
+| Database and ERD fidelity (2) | Same schema, six tables and 32 fields. T01 and the schema comparison. |
+| CREATE constraints (3) | Same primary, unique and foreign keys, constraints and triggers. T09 and T17. |
+| Sample data (3) | Same 13 synthetic customers, four countries and one email-only record. T02–T06 and the v1.0.3 customer coverage tests. |
+| Python validation (3) | T07–T17 and scoped error feedback and positive/negative HTTP inputs. |
+| Working SQL across tables (3) | The 15 numbered operations remain covered by the evidence script. |
+| Aggregate functions (3) | Q05–Q08 and T19–T20, verified against the prior baseline. |
+| GROUP BY and ORDER BY (3) | Q07–Q08 and their numeric grouped results in the oracle. |
+| Multiple join queries (3) | Q04, Q07–Q12 and the acquisition and customer scenarios. |
+| Computation and aliases (3) | Exact cents, profit per batch and identity fallback. T21 and T30. |
+| Modification (3) | Q13–Q15, stale and dependency checks, and actual browser forms. |
+| Additional functionality (5) | Filtered CSV, six modules, online snapshot and stopped-state restore. |
+
+### Local measurements
+
+The locally extracted source build at `201492d` started in 0.573–0.604 s
+over three launches. SQL read P95 was 1.248–2.603 ms, the six page P95 values
+were 70.092–148.732 ms, HTTP customer registration P95 was 52.523 ms, and
+the largest sampled server RSS was 41.60 MiB. These measurements use the
+classroom-sized fixture. Differences from v1.0.3 are not attributed to the
+code without a controlled comparison. The CI evidence has separate startup
+and browser figures for its own Windows host.
 
 ---
 
