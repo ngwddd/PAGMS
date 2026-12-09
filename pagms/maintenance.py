@@ -79,13 +79,13 @@ def verify_business_rules(db):
         previous_artwork, previous_sale_date = artwork, sale_date
 
 
-def verify_database(path):
+def verify_database(path, *, recover=False):
     with closing(sqlite3.connect(":memory:")) as reference:
         reference.execute("PRAGMA foreign_keys = ON")
         reference.executescript(SCHEMA.read_text(encoding="utf-8"))
         expected = signature(reference)
     try:
-        with connect(path, readonly=True) as db:
+        with connect(path, readonly=not recover) as db:
             db.execute("BEGIN")
             if signature(db) != expected:
                 raise DataError("This file does not match the PAGMS schema.")
@@ -130,7 +130,7 @@ def backup_database(source, output):
     return output
 
 
-def restore_database(source, target):
+def restore_database(source, target, *, required_application_id=None):
     source, target = Path(source).resolve(), Path(target).resolve()
     if source == target:
         raise DataError("Choose a backup file different from the working database.")
@@ -138,6 +138,10 @@ def restore_database(source, target):
     with maintenance_lock(target):
         if not target.is_file():
             raise DataError("The working database does not exist. Create it before restoring.")
+        if required_application_id is not None:
+            with connect(target, readonly=True) as db:
+                if db.execute("PRAGMA application_id").fetchone()[0] != required_application_id:
+                    raise DataError("This file is not a marked disposable demo. Its contents were preserved.")
         if any(Path(str(target) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")):
             raise Conflict("SQLite sidecar files are present. Close database tools and let SQLite recover before restoring.")
         with tempfile.TemporaryDirectory(prefix=".pagms-restore-", dir=target.parent) as directory:

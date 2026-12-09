@@ -62,13 +62,16 @@ def create_app(db_path=DEFAULT_DB, *, secret=None, instance_token=None, runtime=
     app.jinja_env.globals.update(label=label, cell=cell, currency=CURRENCY, aud=amount,
                                 entities=ENTITIES, csrf_token=csrf_token)
 
+    def return_url(module):
+        endpoint, args = session.get(f"return_{module}", [module, {}])
+        return url_for(endpoint, **args)
+
     def page(title, module, **context):
         if module in ("artworks", "artists", "customers", "transactions"):
             if context.get("mode") in ("directory", "available", "transactions"):
                 args = {key: value for key, value in request.args.items() if value}
                 session[f"return_{module}"] = [request.endpoint, args]
-            endpoint, args = session.get(f"return_{module}", [module, {}])
-            context["back_url"] = url_for(endpoint, **args)
+            context["back_url"] = return_url(module)
         return render_template("workspace.html", title=title, module=module, **context)
 
     def q(query, **values):
@@ -346,7 +349,7 @@ def create_app(db_path=DEFAULT_DB, *, secret=None, instance_token=None, runtime=
             record_token=record_token, error_field=error_field,
             reload_url=url_for("form", slug=slug, key=key) if editing and error == STALE_RECORD else None,
             types=COLUMN_TYPES, limits=TEXT_LIMITS, today=datetime.now(PERTH).date().isoformat(),
-            cancel=url_for("detail", slug=slug, key=key) if editing else url_for(module),
+            cancel=url_for("detail", slug=slug, key=key) if editing else return_url(module),
         ), status
 
     @app.route("/records/<slug>/<int:key>/delete", methods=["GET", "POST"])
@@ -359,7 +362,7 @@ def create_app(db_path=DEFAULT_DB, *, secret=None, instance_token=None, runtime=
         form_values((), versioned=True)
         records.delete(entity, key, confirmed=True, if_version=submitted_version(slug, key, "delete"))
         flash(f"{name} deleted.", "success")
-        return redirect(url_for("art_types" if slug == "art-types" else module), code=303)
+        return redirect(url_for("art_types") if slug == "art-types" else return_url(module), code=303)
 
     @app.errorhandler(Invalid)
     @app.errorhandler(NotFound)

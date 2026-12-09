@@ -16,7 +16,7 @@ if errorlevel 1 (
     if "%~2"=="" pause
     exit /b 1
 )
-"%PAGMS_PY%" -B -m %*
+"%PAGMS_PY%" -X utf8 -B -m %*
 set "PAGMS_RESULT=%errorlevel%"
 if not "%PAGMS_RESULT%"=="0" if "%~2"=="" pause
 exit /b %PAGMS_RESULT%

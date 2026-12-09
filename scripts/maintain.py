@@ -47,18 +47,14 @@ def main():
             print(f"Disposable demo target: {SANDBOX}\nClose any app using this demo before continuing.")
             if input("Type RESET DEMO to create or replace the disposable demo: ") == "RESET DEMO":
                 from tempfile import TemporaryDirectory
-                from pagms.db import connect
-
                 if SANDBOX.exists():
                     if SANDBOX.is_symlink() or SANDBOX.resolve() != SANDBOX:
                         raise DataError("The demo target is not a regular local demo database.")
-                    with connect(SANDBOX, readonly=True) as db:
-                        if db.execute("PRAGMA application_id").fetchone()[0] != 0x50414744:
-                            raise DataError("This file is not a marked disposable demo. Its contents were preserved.")
                     with TemporaryDirectory(prefix="pagms-demo-") as directory:
                         source = Path(directory) / "demo.sqlite3"
                         initialise(source, demo=True, sandbox=True)
-                        print(f"Previous demo saved at {restore_database(source, SANDBOX)}")
+                        prior = restore_database(source, SANDBOX, required_application_id=0x50414744)
+                        print(f"Previous demo saved at {prior}")
                 else:
                     initialise(SANDBOX, demo=True, sandbox=True)
                 print(r"Open with Start_PAGMS.bat --db data\demo-sandbox.sqlite3")

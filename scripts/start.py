@@ -103,7 +103,7 @@ def run_server(path, port, browser, state):
     print("[2/4] Checking the database and write access...", flush=True)
     stage = "database check"
     try:
-        verify_database(path)
+        verify_database(path, recover=True)
         with connect(path) as db, write_transaction(db):
             # An actual header write detects a read-only file or directory.
             db.execute("PRAGMA user_version = " + str(db.execute("PRAGMA user_version").fetchone()[0]))

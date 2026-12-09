@@ -1,6 +1,8 @@
 import re
 import unittest
+from contextlib import redirect_stdout
 from html import unescape
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -42,7 +44,7 @@ class DeliveryTests(unittest.TestCase):
     def test_status_and_backups_restrict_paths_and_use_csrf(self):
         client = self.client()
         status = client.get("/status")
-        self.assertIn(str(self.path).replace("&", "&amp;").encode(), status.data)
+        self.assertIn(str(self.path.resolve()).replace("&", "&amp;").encode(), status.data)
         self.assertIn(b"1.0.4", status.data)
         self.assertEqual(client.post("/backups").status_code, 403)
         token = re.search(rb'name="_csrf" value="([^"]+)"', status.data).group(1).decode()
@@ -84,7 +86,7 @@ class DeliveryTests(unittest.TestCase):
         demo = self.folder / "demo-sandbox.sqlite3"
         primary = self.folder / "gallery.sqlite3"
         with patch("scripts.maintain.SANDBOX", demo), patch("scripts.maintain.DEFAULT_DB", primary), \
-             patch("sys.argv", ["maintain"]):
+             patch("sys.argv", ["maintain"]), redirect_stdout(StringIO()):
             initialise(demo, demo=False)
             original = demo.read_bytes()
             with patch("builtins.input", side_effect=["d", "RESET DEMO"]):

@@ -110,9 +110,25 @@ def run_archive(archive_path, evidence, driver):
             "from pagms.db import DEFAULT_DB; from pagms.queries import run; print(run(DEFAULT_DB, 'Q05')[0]['SalesCount'])"],
             cwd=root, env=clean_env).strip()
         assert before == b"10"
+        # Interrupt an uncommitted write in the actual packaged SQLite runtime.
+        crash_code = (
+            "from pagms.db import DEFAULT_DB, connect; import os\n"
+            "with connect(DEFAULT_DB) as db:\n"
+            " db.execute('BEGIN IMMEDIATE')\n"
+            " db.execute('DELETE FROM Customer WHERE CustomerID=5')\n"
+            " os._exit(42)\n"
+        )
+        interrupted = subprocess.run([str(python), "-B", "-c", crash_code], cwd=root, env=clean_env)
+        assert interrupted.returncode == 42
+        subprocess.run([str(python), "-B", "-c",
+                        "from pagms.db import DEFAULT_DB; from pagms.maintenance import verify_database; "
+                        "from pagms.records import Records; verify_database(DEFAULT_DB, recover=True); "
+                        "assert Records(DEFAULT_DB).get('Customer', 5)['Email'] == 'visitor05@example.test'"],
+                       cwd=root, env=clean_env, check=True)
         print(f"{kind}: launch, duplicate recognition, browser, stop and persisted sale passed ({elapsed:.3f}s)", flush=True)
         return {"mode": kind, "commit": manifest["commit"], "startup_seconds": round(elapsed, 3),
                 "portable_process_has_no_system_python_path": portable,
+                "interrupted_transaction_rolled_back": True,
                 "os_preinstalled_python_removed": False, "external_browser_requests": 0}
 
 
