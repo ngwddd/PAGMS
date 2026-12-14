@@ -55,7 +55,7 @@ def check_ready(port, token):
         connection.close()
 
 
-def serve(path, port, browser, first_run=None, allow_existing=False):
+def serve(path, port, browser, first_run=None, allow_existing=False, *, controller=None):
     state = path.with_suffix(path.suffix + ".instance")
     if path == DEFAULT_DB.resolve():
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -79,7 +79,7 @@ def serve(path, port, browser, first_run=None, allow_existing=False):
         raise DataError("Database not found. Run Setup_PAGMS.bat or scripts.create_database first.")
     try:
         with maintenance_lock(path):
-            run_server(path, port, browser, state)
+            run_server(path, port, browser, state, controller=controller)
     except Conflict:
         if not allow_existing:
             raise
@@ -99,7 +99,7 @@ def serve(path, port, browser, first_run=None, allow_existing=False):
         raise
 
 
-def run_server(path, port, browser, state):
+def run_server(path, port, browser, state, *, controller=None):
     print("[2/4] Checking the database and write access...", flush=True)
     stage = "database check"
     try:
@@ -112,7 +112,7 @@ def run_server(path, port, browser, state):
         with listening_socket(port) as listener:
             token = secrets.token_hex(32)
             app = create_app(path, secret=os.environ.get("PAGMS_SESSION_SECRET"),
-                             instance_token=token, runtime=run_mode())
+                             instance_token=token, runtime="Windows EXE" if controller else run_mode())
             server = make_server(HOST, port, app, threaded=True, fd=listener.fileno())
             server.daemon_threads = False
             thread = threading.Thread(target=server.serve_forever, name="pagms-http")
@@ -122,6 +122,9 @@ def run_server(path, port, browser, state):
                 stage = "HTTP health check"
                 print("[4/4] Checking service identity and the dashboard...", flush=True)
                 check_ready(port, token)
+                if controller:
+                    controller(port, token, thread)
+                    return
                 with state.open("w", encoding="utf-8") as stream:
                     json.dump({"port": port, "token": token}, stream)
                 print(f"PAGMS ready at {url} (health 200). Press Ctrl+C to stop.", flush=True)

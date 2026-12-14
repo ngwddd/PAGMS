@@ -187,9 +187,16 @@
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <button type="submit">Create verified backup</button>
   </form>
+  {% if runtime == "Windows EXE" %}
+  <section class="panel lower"><h2>Restore a backup or exit</h2>
+    <p>In the PAGMS launcher, choose Restore backup and confirm the snapshot for this database. PAGMS stops the service, saves the previous database and reopens the dashboard.</p>
+    <p>Use Exit PAGMS in the launcher to stop the service. Closing a browser tab leaves it running.</p>
+  </section>
+  {% else %}
   <section class="panel lower"><h2>Restore or reset a disposable demo</h2>
     <p>Stop PAGMS and run <code>Maintain_PAGMS.bat</code>. If you launched PAGMS with a custom <code>--db</code>, supply that same path for restore. The launcher lists snapshots, checks the selected backup and asks you to confirm before replacing the database.</p>
     <p>Startup checks and errors appear in the local launcher window. Press Ctrl+C there to stop the service.</p>
   </section>
+  {% endif %}
 {% endif %}
 {% endblock %}

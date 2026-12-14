@@ -45,7 +45,7 @@ class DeliveryTests(unittest.TestCase):
         client = self.client()
         status = client.get("/status")
         self.assertIn(str(self.path.resolve()).replace("&", "&amp;").encode(), status.data)
-        self.assertIn(b"1.0.4", status.data)
+        self.assertIn(b"1.0.5", status.data)
         self.assertEqual(client.post("/backups").status_code, 403)
         token = re.search(rb'name="_csrf" value="([^"]+)"', status.data).group(1).decode()
         self.assertEqual(client.post("/backups", data={"_csrf": token, "path": "../test"}).status_code, 400)

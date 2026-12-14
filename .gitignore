@@ -14,6 +14,7 @@ __pycache__/
 /backups/
 *.pdf
 *.zip
+*.exe
 *.drawio
 *.docx
 *Execution_Master*

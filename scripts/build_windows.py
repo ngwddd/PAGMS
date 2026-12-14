@@ -1,4 +1,4 @@
-"""Build two reviewable Windows packages from a committed source tree."""
+"""Build the Windows EXE and two fallback packages from a committed source tree."""
 import argparse
 import hashlib
 import importlib.metadata
@@ -12,6 +12,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from pagms.db import ROOT
+from scripts.build_exe import compile_launcher
 
 EMBED_VERSION = "3.13.16"
 EMBED_SHA256 = "97dae5274cc54867065e8d5a3226e48c35017ed332a0fdb0e27d5b5821961297"
@@ -88,9 +89,10 @@ def main():
         make_zip(paths[0], prefix, directory, version, revision, None)
         runtime = portable_runtime(directory, directory / "requirements.txt")
         make_zip(paths[1], prefix, directory, version, revision, runtime)
+        paths.insert(0, compile_launcher(paths[1], directory, version))
         (target / "SHA256SUMS.txt").write_text("".join(
             f"{digest(path.read_bytes())}  {path.name}\n" for path in paths), encoding="ascii")
-        print(f"Verified both PAGMS {version} archives from {revision}.")
+        print(f"Built PAGMS.exe and verified both PAGMS {version} archives from {revision}.")
 
 
 if __name__ == "__main__":
