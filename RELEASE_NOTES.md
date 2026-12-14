@@ -1,42 +1,30 @@
-# PAGMS v1.0.4 — Ultimate Final development
+# PAGMS v1.0.5 — Windows Launcher Update
 
-This release delivers the Windows local application from the frozen Part A
-design. It includes six English modules, validated record maintenance,
-inventory and sales reports, date-filtered CSV downloads, and SQLite backup
-and restore scripts.
+**[Download PAGMS.exe for Windows x64](https://github.com/ngwddd/PAGMS/releases/download/v1.0.5/PAGMS.exe)**
 
-The demo includes 13 synthetic customer records with domestic and
-international contact examples, optional blanks and an email-only record.
-Acceptance covers customer search, country and postcode
-validation, the original regression suite, and the Edge workflow. The six-table
-schema and the reference transaction and financial results carry forward.
+Double-click **PAGMS.exe**. The first launch prepares a local runtime, creates a fictional demo and opens Dashboard in your default browser. Keep the small PAGMS window open while you work. Use **Exit PAGMS** to stop the service. No Python installation, administrator access, desktop shortcut or manual extraction is required on a standard Windows 10/11 x64 system with .NET Framework 4.8.
 
-The v1.0.4 branch adds portable packaging, guided first launch, local status,
-backup and restore guidance, and better continuity between filtered pages.
-See the [acceptance report](ACCEPTANCE_REPORT.md) for the tested commit and
-remaining release conditions. The latest formal package remains available on
-the [GitHub releases page](https://github.com/ngwddd/PAGMS/releases).
+- **Open Dashboard** reopens the verified local service. Double-clicking the EXE again does the same.
+- **Switch to Empty Database** opens a separate workspace. Save edits before switching. Both workspaces retain their own records. Subsequent launches reopen the last workspace.
+- **Create backup...** opens the status page. Select **Create verified backup**. To restore, use **Restore backup** in the launcher, choose a snapshot and select **Confirm restore**. The launcher stops the service and saves the previous database before replacement.
+- Keep your data in `%LOCALAPPDATA%\PAGMS\data`. The program cache is separate. The EXE does not import databases from older ZIP folders.
 
-## Run the local release
+## Other downloads
 
-1. Extract the source ZIP into a writable directory.
-2. Run Setup_PAGMS.bat and select the synthetic demo or an empty database.
-3. Run Start_PAGMS.bat to open http://127.0.0.1:5000/.
-4. Use Ctrl+C in the launcher window to stop the server.
+- [Portable Windows x64 ZIP](https://github.com/ngwddd/PAGMS/releases/download/v1.0.5/PAGMS_v1.0.5_Portable_Windows.zip) — extract the whole folder and run `Start_PAGMS.bat`.
+- [Source ZIP](https://github.com/ngwddd/PAGMS/releases/download/v1.0.5/PAGMS_v1.0.5_Source.zip) — Python 3.13 and first-time setup required.
+- [SHA-256 checksums](https://github.com/ngwddd/PAGMS/releases/download/v1.0.5/PAGMS_v1.0.5_SHA256SUMS.txt) — compare with `Get-FileHash .\PAGMS.exe -Algorithm SHA256`.
 
-The initial setup installs the pinned packages. After installation the local
-application runs using local assets. Source ZIPs use the synthetic demo
-fixture. The private teacher data and original attachments stay local.
+The EXE is unsigned. SmartScreen or school policy may restrict it. Follow device policy and ask school IT about an approved option. Keep protections enabled.
 
-The [README](README.md) covers setup, operation and recovery. The
-[requirement evaluation](docs/EVALUATION.md) and [query index](docs/round1-design.md)
-document the implemented behavior. The project execution reports and measured
-test artifacts accompany the local delivery.
+The [v1.0.4 assessment baseline](https://github.com/ngwddd/PAGMS/releases/tag/v1.0.4) remains available. Business rules, SQL, schema and demo data are unchanged. Automated Windows tests cover the EXE, browser workflow, both ZIPs, 53 regression tests and 11 calculation checks. School device approval, a team member's independent trial and the owner's final sign-off are separate from these tests.
 
 ---
 
 ## 中文发布说明
 
-PAGMS 1.0.4 开发分支增加便携构建、首次启动引导、本地状态和备份维护，并改进筛选操作的连续性。13 条虚构客户记录、六表结构和参考财务结果沿用 1.0.3。测试和发布条件见[验收报告](ACCEPTANCE_REPORT.md)。
+**[下载 PAGMS.exe（Windows x64）](https://github.com/ngwddd/PAGMS/releases/download/v1.0.5/PAGMS.exe)**，双击即可进入演示库。程序自动准备运行环境并打开浏览器，无需安装 Python、手动解压或创建桌面快捷方式。
 
-解压后运行 `Setup_PAGMS.bat` 选择脱敏演示库或空库，再运行 `Start_PAGMS.bat` 打开 `http://127.0.0.1:5000/`。按 Ctrl+C 停止服务。 [使用说明](README.md) · [需求评价](docs/EVALUATION.md)
+启动窗口可切换独立空库，重新打开时保留上次选择和数据。点击 **Create backup...** 后在页面选择 **Create verified backup**。恢复时在启动窗口点 **Restore backup**，选好快照后点 **Confirm restore**。关闭浏览器不会停服，请用 **Exit PAGMS** 退出。
+
+数据库保存在 `%LOCALAPPDATA%\PAGMS\data`，旧 ZIP 的数据不会自动迁移。EXE 未签名，请遵守学校设备策略，保留安全防护。上方提供便携 ZIP、源码和校验值。v1.0.4 仍是考核基线，学校设备、组员独立试用及项目负责人验收需另行确认。

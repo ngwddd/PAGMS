@@ -143,15 +143,20 @@ internal sealed class Launcher : Form
 
     void Log(string detail)
     {
-        try { File.AppendAllText(Path.Combine(home, "launcher.log"),
-            DateTime.UtcNow.ToString("s") + "Z " + detail + Environment.NewLine); }
+        try
+        {
+            Payload.Regular(home);
+            var file = Path.Combine(home, "launcher.log");
+            if (File.Exists(file)) Payload.Regular(file);
+            File.AppendAllText(file, DateTime.UtcNow.ToString("s") + "Z " + detail + Environment.NewLine);
+        }
         catch (Exception) { }
     }
 
     void Error(string detail)
     {
+        if (failure != detail) Log(detail);
         failure = detail;
-        Log(detail);
         title.Text = "PAGMS needs attention";
         status.Text = detail;
         Choices(false);

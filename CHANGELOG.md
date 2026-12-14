@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 — Windows Launcher Update
+
+- Added a single Windows x64 executable with a verified, cached runtime, automatic browser launch and an explicit exit control.
+- Separated the demo and empty workspaces, with persistent data and managed snapshot recovery outside the runtime.
+- Added compiled launcher and Edge acceptance. Retained both ZIP editions and the v1.0.4 assessment baseline.
+
 ## 1.0.4 — Ultimate Final development
 
 - Added the portable Windows build, launcher checks and first-run database choice.
@@ -56,6 +62,11 @@
 ---
 
 ## 中文版本记录
+
+### 1.0.5
+
+- 新增单文件 Windows x64 启动器，自动校验运行环境、打开浏览器，提供退出和备份恢复入口。
+- 演示库和空库独立保存。保留两种 ZIP 及 v1.0.4 考核基线，增加 EXE 和 Edge 验收。
 
 ### 1.0.4
 

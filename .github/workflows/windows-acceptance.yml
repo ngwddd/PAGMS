@@ -86,12 +86,18 @@ jobs:
           path: ${{ runner.temp }}/pagms-evidence
           if-no-files-found: error
           retention-days: 30
-      - name: Build and test extracted v1.0.4 delivery archives
+      - name: Build the EXE and both ZIPs, then test the compiled launcher and Edge
         run: |
           $packages = Join-Path $env:RUNNER_TEMP pagms-packages
           $evidence = Join-Path $env:RUNNER_TEMP pagms-archive-evidence
           python -m scripts.build_windows --output $packages
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/windows_exe.py --packages $packages --output $evidence
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise both standalone ZIPs
+        run: |
+          $packages = Join-Path $env:RUNNER_TEMP pagms-packages
+          $evidence = Join-Path $env:RUNNER_TEMP pagms-archive-evidence
           python tests/windows_archives.py --packages $packages --output $evidence
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -3,16 +3,29 @@
 PAGMS records artworks, artists, categories, customers, acquisitions and sales
 in a local Flask and SQLite application based on the frozen six-entity design.
 
-Version 1.0.4. See the [GitHub releases](https://github.com/ngwddd/PAGMS/releases), [quick start](QUICK_START.md), [release notes](RELEASE_NOTES.md) and
+**[Download PAGMS.exe · Windows x64 · v1.0.5](https://github.com/ngwddd/PAGMS/releases/download/v1.0.5/PAGMS.exe)**
+
+[All downloads](https://github.com/ngwddd/PAGMS/releases/tag/v1.0.5) · [Quick start](QUICK_START.md) · [Release notes](RELEASE_NOTES.md) ·
 [requirement evaluation](docs/EVALUATION.md).
 [Read the Chinese guide](#中文说明).
 
 ## Start on Windows
 
-For an available Portable Windows x64 build, extract the whole folder to a
+1. Double-click **PAGMS.exe**. On the first launch, the default browser opens Dashboard with fictional demo records. The executable includes Python and the application. Use Windows 10/11 x64 with .NET Framework 4.8 and a writable local NTFS profile.
+2. Keep the PAGMS window open. A second double-click reopens Dashboard. Use **Switch to Empty Database** for a separate workspace. Save edits first. Both databases persist and the last selection opens next time.
+3. Choose **Create backup...** and then **Create verified backup** in the browser. For recovery, select **Restore backup** in the launcher, choose a snapshot and click **Confirm restore**. PAGMS stops the service, saves the previous database and reopens Dashboard.
+4. Choose **Exit PAGMS** or close the launcher to stop the server. Closing a browser tab leaves the server running.
+
+The EXE verifies the runtime in `%LOCALAPPDATA%\PAGMS\app\1.0.5`. Databases and their backups live separately under `%LOCALAPPDATA%\PAGMS\data\demo` and `data\empty`. Keep the data folder when replacing the EXE. The launcher does not move or read older ZIP databases. The [v1.0.4 assessment baseline](https://github.com/ngwddd/PAGMS/releases/tag/v1.0.4) remains available.
+
+This unsigned program may be restricted by SmartScreen or school policies. Keep protections enabled and ask school IT which package is allowed. Compare `Get-FileHash .\PAGMS.exe -Algorithm SHA256` with the [published checksums](https://github.com/ngwddd/PAGMS/releases/download/v1.0.5/PAGMS_v1.0.5_SHA256SUMS.txt).
+
+## Portable and source alternatives
+
+For the [portable Windows x64 ZIP](https://github.com/ngwddd/PAGMS/releases/download/v1.0.5/PAGMS_v1.0.5_Portable_Windows.zip), extract the whole folder to a
 writable location and run `Start_PAGMS.bat`. Choose a fictional demo or an
 empty database on first launch. The portable build uses its embedded Python.
-For the source edition, follow the installation steps below.
+For the [source ZIP](https://github.com/ngwddd/PAGMS/releases/download/v1.0.5/PAGMS_v1.0.5_Source.zip), follow the installation steps below.
 
 1. Install Python 3.13 with the Windows Python launcher or add it to PATH.
 2. Run Setup_PAGMS.bat. Choose **D** for the synthetic teaching demo or **E**
@@ -74,7 +87,7 @@ postcode. Other countries can use postal text such as `SW1A 1AA` or `H2Y 1C6`.
 To see the revised demo alongside existing data, create and seed a separate
 demo database using the commands above.
 
-## Backup and restore
+## Backup and restore for ZIP installations
 
 Use a new output filename for each verified backup. Backups work while PAGMS
 is running or stopped. Stop PAGMS before restoring. Restoration preserves the
@@ -121,14 +134,30 @@ demo reset.
 ~~~
 
 Tests cover T01–T24 and T26–T30 across database, service and HTTP. T25 uses
-the requirement review and browser evidence. The v1.0.3 suite runs 48 tests,
-including the original 45 and three new fixture and customer checks. Automated tests use disposable
+the requirement review and browser evidence. The suite includes 53 tests and the
+evidence command performs 11 independent checks. Automated tests use disposable
 databases. PAGMS_TEST_FIXTURE points core tests to an approved local fixture.
 The evidence command accepts --private-fixture and prints only its aggregates.
 
 For browser acceptance, provision Microsoft Edge and Playwright in a separate
 test environment. Start a disposable seeded database, then run
 tests/browser_smoke.py with --origin and --output. It performs real writes.
+
+On Windows x64, build from a committed checkout with Python, pip and the
+.NET Framework C# compiler. Use a new output directory and a Python
+environment with Playwright and Edge available for the acceptance commands.
+
+~~~powershell
+python -m scripts.build_windows --output ..\packages
+python tests/windows_exe.py --packages ..\packages --output ..\evidence
+python tests/windows_archives.py --packages ..\packages --output ..\evidence
+~~~
+
+The EXE test uses a disposable profile and port, suppresses default browser
+dispatch and drives Edge directly. It checks persistence, duplicate launch,
+restore, workspace switching, cache repair and visible startup failures.
+See [Windows acceptance](https://github.com/ngwddd/PAGMS/actions/workflows/windows-acceptance.yml)
+for logs. These checks do not certify use on a particular school computer.
 
 [SQL and table mapping](docs/round1-design.md) · [HTTP and acceptance](docs/round2-design.md) · [Changelog](CHANGELOG.md)
 
@@ -154,9 +183,13 @@ the full total and the existing per-record amount rules.
 
 ## 中文说明
 
-PAGMS 是一个在 Windows 本地运行的画廊管理系统，使用 Flask 和 SQLite 管理艺术品、艺术家、类别、客户、收购与成交。本分支版本为 1.0.4。 [GitHub 发布页](https://github.com/ngwddd/PAGMS/releases) · [快速指南](QUICK_START.md) · [发布说明](RELEASE_NOTES.md) · [需求评价](docs/EVALUATION.md)
+**[下载 PAGMS.exe · Windows x64 · v1.0.5](https://github.com/ngwddd/PAGMS/releases/download/v1.0.5/PAGMS.exe)** · [全部下载](https://github.com/ngwddd/PAGMS/releases/tag/v1.0.5) · [快速指南](QUICK_START.md) · [发布说明](RELEASE_NOTES.md) · [需求评价](docs/EVALUATION.md)
 
-### 安装和启动
+双击 EXE 即可启动本地画廊管理系统。首次自动打开虚构演示库，无需安装 Python。用 **Switch to Empty Database** 切换独立空库，两套数据各自保存。点击 **Create backup...** 后在浏览器里选择 **Create verified backup**，恢复时在启动窗口选择 **Restore backup** 并确认。请用 **Exit PAGMS** 退出，关闭浏览器不会停止服务。
+
+数据保存在 `%LOCALAPPDATA%\PAGMS\data`，不会自动导入旧 ZIP 中的数据库。程序未签名，请遵守学校电脑的使用规定，保持安全防护开启。另有便携 ZIP 和源码包。[v1.0.4](https://github.com/ngwddd/PAGMS/releases/tag/v1.0.4) 继续作为考核基线。
+
+### 源码版安装和启动
 
 1. 安装 Python 3.13，并确保可用 Windows Python 启动器或在 PATH 中找到 Python。
 2. 运行 `Setup_PAGMS.bat`。选择 **D** 装载脱敏演示数据，或按 **E** 创建空库。首次安装依赖通常需要联网。
